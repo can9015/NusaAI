@@ -50,6 +50,7 @@ Desktop.ini
 /NusantaraAI/blender_mcp/
 
 
-# Local runtime data
+# Local runtime databases, snapshots, and documentation
 runtime/
 latest_scene_facts.json
+knowledge_sources/

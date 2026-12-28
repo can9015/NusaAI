@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import contextmanager
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -49,6 +50,16 @@ class ProjectMemory:
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 15000")
         return connection
+
+    @contextmanager
+    def _connection(self):
+        """Open a transaction-scoped connection and always close its handle."""
+        connection = self._connect()
+        try:
+            with connection:
+                yield connection
+        finally:
+            connection.close()
 
     def _initialize(self) -> None:
         schema = """
@@ -122,7 +133,7 @@ class ProjectMemory:
         CREATE INDEX IF NOT EXISTS idx_events_project_time
             ON project_events(project_id, created_at DESC);
         """
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.executescript(schema)
 
     def ensure_project(self, project_id: str, name: str | None = None) -> None:
@@ -131,7 +142,7 @@ class ProjectMemory:
             raise ValueError("project_id tidak boleh kosong.")
         now = utc_now()
         display_name = (name or project_id).strip()
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """INSERT INTO projects(project_id,name,created_at,updated_at)
                    VALUES(?,?,?,?)
@@ -140,7 +151,7 @@ class ProjectMemory:
             )
 
     def _require_project(self, project_id: str) -> None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 "SELECT project_id FROM projects WHERE project_id=?", (project_id,)
             ).fetchone()
@@ -156,7 +167,7 @@ class ProjectMemory:
     ) -> str:
         self._require_project(project_id)
         event_id = _new_id("evt")
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 "INSERT INTO project_events VALUES(?,?,?,?,?,?)",
                 (event_id, project_id, event_type, summary, _json(payload or {}), utc_now()),
@@ -174,7 +185,7 @@ class ProjectMemory:
         summary = summarize_scene_facts(facts)
         self._require_project(project_id)
         fingerprint = fingerprint_scene_facts(facts)
-        with self._connect() as connection:
+        with self._connection() as connection:
             previous = connection.execute(
                 """SELECT snapshot_id, fingerprint FROM scene_snapshots
                    WHERE project_id=? ORDER BY saved_at_utc DESC LIMIT 1""",
@@ -237,7 +248,7 @@ class ProjectMemory:
         self._require_project(project_id)
         decision_id = _new_id("dec")
         now = utc_now()
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """INSERT INTO design_decisions(
                     decision_id,project_id,category,title,content,status,source,
@@ -264,7 +275,7 @@ class ProjectMemory:
     def update_decision_status(self, project_id: str, decision_id: str, status: str) -> None:
         if status not in VALID_DECISION_STATUSES:
             raise ValueError(f"Status keputusan tidak valid: {status}")
-        with self._connect() as connection:
+        with self._connection() as connection:
             cursor = connection.execute(
                 "UPDATE design_decisions SET status=?,updated_at=? WHERE decision_id=? AND project_id=?",
                 (status, utc_now(), decision_id, project_id),
@@ -291,7 +302,7 @@ class ProjectMemory:
             params.extend(sorted(statuses))
         query += " ORDER BY updated_at DESC LIMIT ?"
         params.append(max(1, min(limit, 200)))
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(query, params).fetchall()
         return [dict(row) for row in rows]
 
@@ -310,7 +321,7 @@ class ProjectMemory:
         self._require_project(project_id)
         task_id = _new_id("task")
         now = utc_now()
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 "INSERT INTO tasks VALUES(?,?,?,?,?,?,?,?,?)",
                 (task_id, project_id, title.strip(), description.strip(), status, now, now, None, "[]"),
@@ -341,7 +352,7 @@ class ProjectMemory:
             assignments.append("evidence_json=?")
             values.append(_json(evidence))
         values.extend([task_id, project_id])
-        with self._connect() as connection:
+        with self._connection() as connection:
             cursor = connection.execute(
                 f"UPDATE tasks SET {', '.join(assignments)} WHERE task_id=? AND project_id=?",
                 values,
@@ -368,12 +379,12 @@ class ProjectMemory:
             params.extend(sorted(statuses))
         query += " ORDER BY updated_at DESC LIMIT ?"
         params.append(max(1, min(limit, 200)))
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(query, params).fetchall()
         return [dict(row) for row in rows]
 
     def get_latest_snapshot(self, project_id: str) -> dict[str, Any] | None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 "SELECT * FROM scene_snapshots WHERE project_id=? ORDER BY saved_at_utc DESC LIMIT 1",
                 (project_id,),
@@ -449,7 +460,7 @@ class ProjectMemory:
         return result
 
     def status(self, project_id: str) -> dict[str, Any]:
-        with self._connect() as connection:
+        with self._connection() as connection:
             project = connection.execute(
                 "SELECT * FROM projects WHERE project_id=?", (project_id,)
             ).fetchone()
