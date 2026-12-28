@@ -23,6 +23,7 @@ def main() -> int:
     search.add_argument("query", nargs="+", help="Kata kunci pencarian")
     search.add_argument("--top-k", type=int, default=5)
     sub.add_parser("stats", help="Statistik indeks")
+    sub.add_parser("doctor", help="Periksa cakupan halaman API inti Blender")
     args = parser.parse_args()
 
     kb = KnowledgeBase(args.db)
@@ -36,6 +37,8 @@ def main() -> int:
             result = {"query": " ".join(args.query), "hits": hits}
         elif args.command == "stats":
             result = kb.stats()
+        elif args.command == "doctor":
+            result = {"stats": kb.stats(), "api_reference_coverage": kb.api_reference_coverage()}
         else:
             parser.error("Perintah tidak dikenal")
             return 2

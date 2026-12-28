@@ -40,6 +40,46 @@ TERM_EXPANSIONS = {
     "mesh": ("vertices", "edges", "polygons", "bmesh"), "kurva": ("curve", "spline", "bezier"), "node": ("nodes", "node tree", "geometry nodes"),
 }
 
+# Canonical Blender API identifiers mapped to the official RNA reference page
+# and the method signature to surface from that page.
+API_REFERENCE_MAP = {
+    "bpy.data.meshes.new": ("BlendDataMeshes", "new("),
+    "bpy.data.objects.new": ("BlendDataObjects", "new("),
+    "collection.objects.link": ("CollectionObjects", "link("),
+    "bpy.context.collection.objects.link": ("CollectionObjects", "link("),
+    "view_layer.active_layer_collection.collection.objects.link": ("CollectionObjects", "link("),
+    "bpy.data.collections.new": ("BlendDataCollections", "new("),
+    "mesh.from_pydata": ("Mesh", "from_pydata("),
+    "from_pydata": ("Mesh", "from_pydata("),
+}
+
+
+def _requested_api_symbols(query: str) -> list[str]:
+    """Find explicit API identifiers or infer a small, known mesh-creation flow."""
+    lowered = query.casefold()
+    explicit = [
+        symbol for symbol in sorted(API_REFERENCE_MAP, key=len, reverse=True)
+        if symbol in lowered
+    ]
+    # Avoid returning both a fully-qualified form and its shorter suffix alias.
+    canonical: list[str] = []
+    for symbol in explicit:
+        if not any(symbol in existing for existing in canonical):
+            canonical.append(symbol)
+
+    words = set(re.findall(r"[a-z_]+", lowered))
+    create_terms = {"buat", "membuat", "buatkan", "create", "creating", "new", "membikin"}
+    object_terms = {"object", "objek"}
+    mesh_terms = {"mesh", "meshes"}
+    if not canonical and words.intersection(create_terms) and words.intersection(object_terms) and words.intersection(mesh_terms):
+        return [
+            "bpy.data.meshes.new",
+            "mesh.from_pydata",
+            "bpy.data.objects.new",
+            "collection.objects.link",
+        ]
+    return canonical
+
 
 class _HTMLTextExtractor(HTMLParser):
     """Small stdlib HTML cleaner suited to Sphinx-generated documentation."""
@@ -93,8 +133,14 @@ class _HTMLTextExtractor(HTMLParser):
             return
         if self.title_depth:
             self.title_parts.append(data)
+        # Preserve whitespace-only HTML text nodes. Sphinx often places syntax
+        # highlighted tokens in adjacent <span> elements; dropping a node that
+        # contains only a space turns `import bpy` into `importbpy`.
         value = data if self.pre_depth else re.sub(r"\s+", " ", data)
-        if value.strip():
+        if self.pre_depth:
+            if value:
+                self.parts.append(value)
+        elif value:
             self.parts.append(value)
 
     def result(self, fallback_title: str) -> tuple[str, str]:
@@ -357,27 +403,91 @@ class KnowledgeBase:
                 report["errors"].append({"file": str(file_path), "error": f"{type(exc).__name__}: {exc}"})
         return report
 
+    def _search_api_references(self, symbols: list[str], *, limit: int) -> list[dict[str, Any]]:
+        """Prioritize exact official API class pages for known Blender symbols."""
+        hits: list[dict[str, Any]] = []
+        seen_sources: set[str] = set()
+        with self._connection() as conn:
+            for symbol in symbols:
+                mapping = API_REFERENCE_MAP.get(symbol)
+                if not mapping:
+                    continue
+                class_name, signature = mapping
+                path_pattern = f"%bpy.types.{class_name.casefold()}.html%"
+                signature_lower = signature.casefold()
+                rows = conn.execute(
+                    """
+                    SELECT c.id, s.source_path, s.source_type, s.title AS source_title,
+                           s.version, c.heading, c.content, c.line_start, c.line_end,
+                           c.checksum,
+                           CASE WHEN instr(lower(c.content), ?) > 0 THEN 0 ELSE 1 END AS signature_rank
+                    FROM kb_chunks c
+                    JOIN kb_sources s ON s.id = c.source_id
+                    WHERE lower(s.source_path) LIKE ?
+                    ORDER BY signature_rank ASC, c.chunk_index ASC
+                    LIMIT 4
+                    """,
+                    (signature_lower, path_pattern),
+                ).fetchall()
+                for row in rows:
+                    item = dict(row)
+                    item["matched_symbol"] = symbol
+                    item["match_kind"] = "official_api_class_page"
+                    source_key = item["source_path"].casefold()
+                    if source_key in seen_sources:
+                        continue
+                    seen_sources.add(source_key)
+                    hits.append(item)
+                    if len(hits) >= limit:
+                        return hits
+        return hits
+
     def search(self, query: str, *, top_k: int = 5) -> list[dict[str, Any]]:
         if not isinstance(query, str) or not query.strip():
             return []
+        top_k = max(1, min(int(top_k), 12))
+
+        # Known Blender API calls should lead to their authoritative RNA pages,
+        # not generic example pages that merely contain the same text.
+        api_symbols = _requested_api_symbols(query)
+        direct_hits = self._search_api_references(api_symbols, limit=top_k) if api_symbols else []
+
         tokens = _tokens(query)
         if not tokens:
-            return []
+            return direct_hits
         match_query = " OR ".join('"' + token.replace('"', '""') + '"' for token in tokens)
-        top_k = max(1, min(int(top_k), 12))
         with self._connection() as conn:
             rows = conn.execute("""
                 SELECT c.id, s.source_path, s.source_type, s.title AS source_title,
                        s.version, c.heading, c.content, c.line_start, c.line_end,
-                       bm25(kb_fts, 5.0, 3.0, 1.0) AS score
+                       c.checksum, bm25(kb_fts, 5.0, 3.0, 1.0) AS score
                 FROM kb_fts
                 JOIN kb_chunks c ON c.id = kb_fts.rowid
                 JOIN kb_sources s ON s.id = c.source_id
                 WHERE kb_fts MATCH ?
                 ORDER BY score ASC, c.id ASC
                 LIMIT ?
-            """, (match_query, top_k)).fetchall()
-        return [dict(row) for row in rows]
+            """, (match_query, min(100, top_k * 12))).fetchall()
+
+        # One best chunk per source file prevents a single long page from
+        # filling all top-k slots with duplicate/adjacent chunks.
+        results: list[dict[str, Any]] = list(direct_hits)
+        seen_sources = {item["source_path"].casefold() for item in results}
+        seen_checksums = {item.get("checksum") for item in results}
+        for row in rows:
+            item = dict(row)
+            source_key = item["source_path"].casefold()
+            checksum = item.get("checksum")
+            if source_key in seen_sources or (checksum and checksum in seen_checksums):
+                continue
+            item["match_kind"] = "fts5_bm25"
+            results.append(item)
+            seen_sources.add(source_key)
+            if checksum:
+                seen_checksums.add(checksum)
+            if len(results) >= top_k:
+                break
+        return results[:top_k]
 
     def build_context(self, query: str, *, top_k: int = 4, max_chars: int = 4_000) -> tuple[str, list[dict[str, Any]]]:
         hits = self.search(query, top_k=top_k)
@@ -392,7 +502,8 @@ class KnowledgeBase:
         selected: list[dict[str, Any]] = []
         for index, hit in enumerate(hits, 1):
             line_info = "" if hit.get("line_start") is None else f" | lines {hit['line_start']}-{hit['line_end']}"
-            header = f"\n[KB{index}] {hit['source_title']} | section: {hit['heading'] or '(unspecified)'} | source: {hit['source_path']}{line_info} | version: {hit.get('version') or 'unspecified'}\n"
+            symbol_info = f" | API symbol: {hit['matched_symbol']}" if hit.get("matched_symbol") else ""
+            header = f"\n[KB{index}] {hit['source_title']} | section: {hit['heading'] or '(unspecified)'} | source: {hit['source_path']}{line_info} | version: {hit.get('version') or 'unspecified'}{symbol_info}\n"
             body = hit["content"].strip()
             entry = header + body
             if used + len(entry) > max_chars:
@@ -413,6 +524,26 @@ class KnowledgeBase:
             chunks = conn.execute("SELECT COUNT(*) FROM kb_chunks").fetchone()[0]
             by_type = conn.execute("SELECT source_type, COUNT(*) AS total FROM kb_sources GROUP BY source_type ORDER BY source_type").fetchall()
         return {"database": str(self.db_path), "sources": int(sources), "chunks": int(chunks), "source_types": {row["source_type"]: row["total"] for row in by_type}, "fts5": True}
+
+    def api_reference_coverage(self) -> dict[str, Any]:
+        """Report whether the canonical API pages needed for mesh creation are indexed."""
+        required = {
+            "bpy.data.meshes.new": "BlendDataMeshes",
+            "bpy.data.objects.new": "BlendDataObjects",
+            "collection.objects.link": "CollectionObjects",
+            "mesh.from_pydata": "Mesh",
+        }
+        with self._connection() as conn:
+            indexed_paths = {
+                row["source_path"].casefold()
+                for row in conn.execute("SELECT source_path FROM kb_sources").fetchall()
+            }
+        checks = {}
+        for symbol, class_name in required.items():
+            suffix = f"bpy.types.{class_name.casefold()}.html"
+            found = any(path.endswith(suffix) for path in indexed_paths)
+            checks[symbol] = {"page": f"bpy.types.{class_name}.html", "indexed": found}
+        return {"required": len(checks), "indexed": sum(1 for item in checks.values() if item["indexed"]), "checks": checks}
 
     def close(self) -> None:
         """No persistent connection is held; included for a uniform lifecycle API."""

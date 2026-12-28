@@ -67,6 +67,83 @@ class KnowledgeBrainTests(unittest.TestCase):
         self.assertIn("bmesh.py", context)
         self.assertIn("data tidak tepercaya", context)
 
+
+    def test_html_extraction_preserves_spaces_between_highlighted_tokens(self):
+        p = self.docs / "highlighted.html"
+        p.write_text(
+            "<html><head><title>Code</title></head><body><pre><span>import</span> <span>bpy</span>\n"
+            "<span>obj = bpy.data.objects.new(\"Cube\", mesh)</span></pre></body></html>",
+            encoding="utf-8",
+        )
+        _, content = extract_text(p)
+        self.assertIn("import bpy", content)
+        self.assertIn("bpy.data.objects.new", content)
+
+    def test_explicit_api_symbol_prioritizes_official_class_page(self):
+        (self.docs / "bpy.types.BlendDataObjects.html").write_text(
+            "<html><head><title>BlendDataObjects</title></head><body>"
+            "<h1>BlendDataObjects</h1><p>new(name, object_data)</p>"
+            "<p>Add a new object to the main database.</p></body></html>",
+            encoding="utf-8",
+        )
+        (self.docs / "bmesh.ops.html").write_text(
+            "<html><head><title>BMesh Operators</title></head><body>"
+            "<h1>Example</h1><p>bpy.data.objects.new(\"Example\", mesh)</p></body></html>",
+            encoding="utf-8",
+        )
+        self.kb.index_path(self.docs, version="Blender 5.3")
+        hits = self.kb.search("bpy.data.objects.new", top_k=3)
+        self.assertTrue(hits)
+        self.assertIn("BlendDataObjects.html", hits[0]["source_path"])
+        self.assertEqual(hits[0]["match_kind"], "official_api_class_page")
+
+    def test_mesh_creation_intent_returns_canonical_api_pages(self):
+        pages = {
+            "bpy.types.BlendDataMeshes.html": ("BlendDataMeshes", "new(name)", "Add a new mesh data-block."),
+            "bpy.types.Mesh.html": ("Mesh", "from_pydata(vertices, edges, faces, shade_flat=True)", "Build mesh geometry from vertices, edges and faces."),
+            "bpy.types.BlendDataObjects.html": ("BlendDataObjects", "new(name, object_data)", "Add a new object data-block."),
+            "bpy.types.CollectionObjects.html": ("CollectionObjects", "link(object)", "Add object to a collection."),
+        }
+        for filename, (title, signature, description) in pages.items():
+            (self.docs / filename).write_text(
+                f"<html><head><title>{title}</title></head><body><h1>{title}</h1><p>{signature}</p><p>{description}</p></body></html>",
+                encoding="utf-8",
+            )
+        self.kb.index_path(self.docs, version="Blender 5.3")
+        hits = self.kb.search("Jelaskan cara membuat object mesh baru menggunakan Blender Python API", top_k=4)
+        paths = "\n".join(hit["source_path"] for hit in hits)
+        self.assertIn("BlendDataMeshes.html", paths)
+        self.assertIn("Mesh.html", paths)
+        self.assertIn("BlendDataObjects.html", paths)
+        self.assertIn("CollectionObjects.html", paths)
+
+    def test_search_returns_at_most_one_chunk_per_source(self):
+        (self.docs / "long.md").write_text(
+            "# Long API\n\n" + ("bpy data objects collection link mesh geometry. " * 180),
+            encoding="utf-8",
+        )
+        (self.docs / "other.md").write_text(
+            "# Other API\n\n" + ("bpy data objects collection link mesh geometry. " * 30),
+            encoding="utf-8",
+        )
+        self.kb.index_path(self.docs)
+        hits = self.kb.search("bpy data objects collection link mesh geometry", top_k=8)
+        paths = [hit["source_path"] for hit in hits]
+        self.assertEqual(len(paths), len(set(paths)))
+
+    def test_api_reference_coverage_reports_indexed_pages(self):
+        for filename, text in {
+            "bpy.types.BlendDataMeshes.html": "new(name)",
+            "bpy.types.BlendDataObjects.html": "new(name, object_data)",
+            "bpy.types.CollectionObjects.html": "link(object)",
+            "bpy.types.Mesh.html": "from_pydata(vertices, edges, faces)",
+        }.items():
+            (self.docs / filename).write_text(text, encoding="utf-8")
+        self.kb.index_path(self.docs)
+        result = self.kb.api_reference_coverage()
+        self.assertEqual(result["indexed"], 4)
+        self.assertEqual(result["required"], 4)
+
     def test_empty_query_returns_no_hits(self):
         self.assertEqual(self.kb.search("apa dan bagaimana"), [])
 
