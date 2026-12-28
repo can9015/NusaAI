@@ -1,0 +1,290 @@
+{
+  "release": "NusaAI Full Integrated Engine Foundation",
+  "version": "1.0.0",
+  "repository": "can9015/NusaAI",
+  "baseline_branch": "main",
+  "baseline_commit": "f47e7386bb1da14588bcc27d63751b83dc2590bf",
+  "built_on": "2026-12-28",
+  "build_environment_python": "3.13.5",
+  "unit_tests": 80,
+  "unit_test_result": "passed",
+  "compileall": "passed",
+  "cli_help": "passed",
+  "files": [
+    {
+      "path": ".vscode/tasks.json",
+      "size_bytes": 1212,
+      "sha256": "bb91da906334f8bb183c27b5b6f187af89c3d1dd6982d68966c83d13e1b91cfc"
+    },
+    {
+      "path": "BUILD_VALIDATION_ID.md",
+      "size_bytes": 1479,
+      "sha256": "4389d987c70b8856330a427834f2acf5fd3a056309ae707a5a33dc66dfd8d271"
+    },
+    {
+      "path": "NusaAI_UNUSED_FILES_SUMMARY_ID.md",
+      "size_bytes": 1016,
+      "sha256": "4ec136d2b3f2b8068e01afe01f3f0fd426ca0267d4ef6c7ee090baf6988090e0"
+    },
+    {
+      "path": "NusantaraAI/agent/.env.example",
+      "size_bytes": 1303,
+      "sha256": "bf6491f303818c62ce1a03d9fa99cb4f86099d8ce01f15670867fc919c172070"
+    },
+    {
+      "path": "NusantaraAI/agent/.gitignore",
+      "size_bytes": 440,
+      "sha256": "49c81c909b689ae9b9c7114beda8dcb9d2c4cbf0235320c4dbb01afbb3a59c0c"
+    },
+    {
+      "path": "NusantaraAI/agent/.python-version",
+      "size_bytes": 5,
+      "sha256": "7a41a41354ab8049091ef1a00253ca00567f5a1d3f9aef5502c0b4b5ce9ae707"
+    },
+    {
+      "path": "NusantaraAI/agent/FILE_CLEANUP_ID.md",
+      "size_bytes": 5870,
+      "sha256": "a0776060de16e6e86fc58459b6e8ecfe55048d220463b13b73b0f6ac073db70b"
+    },
+    {
+      "path": "NusantaraAI/agent/MIGRATION_GUIDE_ID.md",
+      "size_bytes": 9082,
+      "sha256": "b49f02860564707aec8ff8d150d83d6dbe41b5bb4c3977352efa0145ab2133c5"
+    },
+    {
+      "path": "NusantaraAI/agent/README.md",
+      "size_bytes": 8973,
+      "sha256": "4e8e7fd6020ea5af0e7910c1f7a420b24ffa6cb87251706f4d5ba2ee97f0212e"
+    },
+    {
+      "path": "NusantaraAI/agent/api_reference_catalog.py",
+      "size_bytes": 8941,
+      "sha256": "8a4a7da7dfc20930a687e26d24f22d8c94aa1906fbf17000fc54020fe6304a70"
+    },
+    {
+      "path": "NusantaraAI/agent/knowledge_brain.py",
+      "size_bytes": 32781,
+      "sha256": "96cb89ca80a96200d464c511bd032aa88259cf777885708479fa3c387f0ce33c"
+    },
+    {
+      "path": "NusantaraAI/agent/live_facts.py",
+      "size_bytes": 16479,
+      "sha256": "2769e0dfc69435006ec150b55c21aeec508ecea242d6b7830b59eed78b6e957f"
+    },
+    {
+      "path": "NusantaraAI/agent/memory_cli.py",
+      "size_bytes": 3877,
+      "sha256": "02a2259e8cefd8feeeae9f952858b854e071dd93103e4540e90a3918823cd3d2"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/__init__.py",
+      "size_bytes": 81,
+      "sha256": "de2b6574950d0bc00d89f2774a5636d769d49cf399c13949e133bc86dca916c2"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/__main__.py",
+      "size_bytes": 48,
+      "sha256": "935a1c1166b0c1ea35a82256345000bf2c73ded718d77773bc27a71ecce28f7d"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/api_registry.py",
+      "size_bytes": 2833,
+      "sha256": "54af3aae894dcdf701eb8e8293099da4e7d66df2b171a9f68a169ac04f00208e"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/blender_mcp.py",
+      "size_bytes": 4518,
+      "sha256": "ee1992f6fb7f3f9842e3e4a1d49fda3439ce79ff7647c66ffa1a9e3d4a159057"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/cli.py",
+      "size_bytes": 9499,
+      "sha256": "0d62b10f7b9be1bf85f85c33ec7f0a2a8cd820a726c470095e07277f343e3ddd"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/config.py",
+      "size_bytes": 3626,
+      "sha256": "ead34a67fc4c5bb58c6b8f8ae9dcef46ac630a29eeeaec306ef5e41336f8bb9d"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/desktop_server.py",
+      "size_bytes": 5143,
+      "sha256": "6bc4301d41c68a614e411aabc1e524804e2946ec44dbaba439ea029de086e0eb"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/docs_sync.py",
+      "size_bytes": 9957,
+      "sha256": "fc77046c7b614b29e90f89e74f66627ca2e95e40cd58f512e61c245b3b48be72"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/engine.py",
+      "size_bytes": 27798,
+      "sha256": "f0d3544305f8a1410cac0fe7cfa5ce6236de5625ea373dd77a550ed06956218c"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/evidence.py",
+      "size_bytes": 7229,
+      "sha256": "0c5832cef76c32ddfcdfdee9714bab96af64546080ec8ef045139d421bebe2ff"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/execution.py",
+      "size_bytes": 8338,
+      "sha256": "352eaa3d7e23dc61490fb150326a19df276bff1f0b41cd1f41dfbb295b927300"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/licensing.py",
+      "size_bytes": 1367,
+      "sha256": "08a944fe71dce8a3aa3c1c689729b8149713aeff4b3febcd73666b9c2ab8d361"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/memory_ext.py",
+      "size_bytes": 14238,
+      "sha256": "25f1e033bc9c6dd2e2a93d7d30837eb1539801725fdd435fb5bc2b3d2086c3f9"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/planner.py",
+      "size_bytes": 11928,
+      "sha256": "eabec5531c80485ff8fe79bcecfec37fd0a76194649f6d683586e58b251ba954"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/retrieval.py",
+      "size_bytes": 9311,
+      "sha256": "e7fa4b3f182389a3443dc600483b75dd7f5f5f2ea888f6b43126d6783cca4639"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai/verification.py",
+      "size_bytes": 10067,
+      "sha256": "bd42cc70989e5ff3fccc085c0bd7950482183293e2d750cd7b46f8eb0b91957c"
+    },
+    {
+      "path": "NusantaraAI/agent/nusantara_ai_main_v5.py",
+      "size_bytes": 170,
+      "sha256": "3ebfa2fcd8ea889c32f4ed2bf5c6d2800b609174be84b3c22292bf507eb1a134"
+    },
+    {
+      "path": "NusantaraAI/agent/project_memory.py",
+      "size_bytes": 19212,
+      "sha256": "877ab9bde635c281ce147d9784a8a3693506ce9f667ed784c026106c0ec83937"
+    },
+    {
+      "path": "NusantaraAI/agent/pyproject.toml",
+      "size_bytes": 1082,
+      "sha256": "bbefea3f4fa5b06513ef36433d870d5da8373cd0518d777d587776b85c946425"
+    },
+    {
+      "path": "NusantaraAI/agent/scene_facts.py",
+      "size_bytes": 13088,
+      "sha256": "07dc5d28d6dfb326fe9c70fdc8a86ed5fe7b11f457db3c6023cf1c94de4d960f"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_api_reference_catalog.py",
+      "size_bytes": 3967,
+      "sha256": "d53af4a25cfe162eb482a94a159b9ccf68cdc5f2539704db21464b34da4f031b"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_api_registry_version.py",
+      "size_bytes": 808,
+      "sha256": "f46543a8435a7a25e7b63ecfd84ce67bca5e05cfc72855de0a5049bb7e705845"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_desktop_server.py",
+      "size_bytes": 1556,
+      "sha256": "82d79f5a97f3776f7ea1e9ec47820423a656646ae0f33e7d944ef97e18a389d6"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_docs_sync.py",
+      "size_bytes": 2011,
+      "sha256": "4273d21cbb8da9de94e9293fad49955e8f75fdf5c76f1d858da86ba01ba6863b"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_engine_routing.py",
+      "size_bytes": 1079,
+      "sha256": "cceb8fdcee789118b4486ce2ed514dfd2363134c14b0ae6c188900873d87556e"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_evidence.py",
+      "size_bytes": 1793,
+      "sha256": "47544b11c328ee59cc82764643cb7a569c0417cc24e961b51aa857516b9b0950"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_execution.py",
+      "size_bytes": 3044,
+      "sha256": "2b3b7dd4124982fa93a0f623f55b6e979cc5dfd45c5ef7cad974ed7a16d65d91"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_foundation.py",
+      "size_bytes": 5519,
+      "sha256": "755543c8c917c2104108953e480de774581af63ded570977e3fd44950a25775c"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_knowledge_brain.py",
+      "size_bytes": 10148,
+      "sha256": "4fe59c9b5c288615c7caf9d5cfc44a6f9638cd615c1be0159e62ed9538c71918"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_live_facts.py",
+      "size_bytes": 5634,
+      "sha256": "0af65e74a5ff43876106c2de8eaedcd5676ce17e35949baa6cd68eece64da4bc"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_memory_extensions.py",
+      "size_bytes": 2755,
+      "sha256": "886fb682cee131f9cd53637704fe266434520ad3a6f43e0ea977b34a7ea0b949"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_planner.py",
+      "size_bytes": 3075,
+      "sha256": "f0c0527e08fd52b9b0e1eb43e4d97d248dd3e5f4e7c6fa212c5027c628869230"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_planner_compat.py",
+      "size_bytes": 1543,
+      "sha256": "0b07d96da2602647ffee8cee836b2555f88b3f091a0bfe178f1c26cfe79d4287"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_retrieval.py",
+      "size_bytes": 1775,
+      "sha256": "672e5274aeee19efe5a0a46e6c22bb6c31fd34ecd1ec4ee18808aa2dc84310c3"
+    },
+    {
+      "path": "NusantaraAI/agent/tests/test_verification.py",
+      "size_bytes": 3155,
+      "sha256": "4dd087de6e4aaaae4f74973b81db0d93ba747af3f34096bf86091c2600413194"
+    },
+    {
+      "path": "NusantaraAI/desktop_app/.gitignore",
+      "size_bytes": 370,
+      "sha256": "a46c1638fcd956f944843dc8fccbc8e1b76fba659eb8a1651083440bb9d18f11"
+    },
+    {
+      "path": "NusantaraAI/desktop_app/README.md",
+      "size_bytes": 1285,
+      "sha256": "9cb164d97909b82773087b71cdbe23d12f2c6f4b54eeab4ba2b8549cdc5e8d18"
+    },
+    {
+      "path": "NusantaraAI/desktop_app/lib/main.dart",
+      "size_bytes": 14048,
+      "sha256": "d60229707ebc8822536a39932e49e4a656ed19feef6c1cfa974bdf1a5b4bb0cb"
+    },
+    {
+      "path": "NusantaraAI/desktop_app/lib/services/nusantara_api.dart",
+      "size_bytes": 2382,
+      "sha256": "4959198b31a73db986a2819d3471716efd01a96862b0f4a79688aea88cc92ec7"
+    },
+    {
+      "path": "NusantaraAI/desktop_app/pubspec.yaml",
+      "size_bytes": 391,
+      "sha256": "40283c3643002439ff01e7553cc4a32bb94a394daa6b34d23ea75eda69249f2f"
+    },
+    {
+      "path": "README_ID.md",
+      "size_bytes": 3080,
+      "sha256": "b341a6aa8fe46be40aab902d75516a4a2d9e3889bab948968cf9c7e6af932bfa"
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES_ID.md",
+      "size_bytes": 1915,
+      "sha256": "e6ad3225cdd3d6f0d5470cc10e5c975797e175f96e9f60e82ba602bbeeb4876e"
+    }
+  ]
+}

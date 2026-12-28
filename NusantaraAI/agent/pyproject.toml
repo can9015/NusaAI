@@ -1,20 +1,47 @@
 [project]
-name = "agent"
-version = "0.1.0"
-description = "Add your description here"
+name = "nusantara-ai-agent"
+version = "1.0.0"
+description = "Local Blender modeling assistant with Knowledge, Memory, Planning, Execution and Verification engines"
 readme = "README.md"
-authors = [
-    { name = "can9015", email = "email_chankaryamedia@gmail.com" }
-]
 requires-python = ">=3.10"
+license = { text = "Proprietary project code; bundled/source documentation retains upstream licenses and attribution" }
+authors = [
+  { name = "Nusantara AI contributors" }
+]
 dependencies = [
-    "httpx>=0.29.0",
-    "mcp>=1.2.0,<2",
+  "httpx>=0.27.2,<1",
+  "mcp>=1.2.0,<2",
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.30,<1",
+  "pydantic>=2.7,<3"
 ]
 
 [project.scripts]
-agent = "agent:main"
+nusantara-ai = "nusantara_ai.cli:main"
+nusantara-ai-desktop = "nusantara_ai.desktop_server:main"
 
 [build-system]
-requires = ["uv_build>=0.14.0,<0.15.0"]
-build-backend = "uv_build"
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = [
+  "api_reference_catalog",
+  "knowledge_brain",
+  "project_memory",
+  "scene_facts",
+  "live_facts",
+  "memory_cli"
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["nusantara_ai*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"

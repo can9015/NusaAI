@@ -1,0 +1,220 @@
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from knowledge_brain import KnowledgeBase
+
+from .config import Settings
+from .docs_sync import sync_official_docs
+from .engine import AgentEngine
+from .retrieval import HybridRetriever, OllamaEmbedder
+
+
+def _print(value: Any) -> None:
+    print(json.dumps(value, ensure_ascii=False, indent=2, default=str))
+
+
+def cmd_sync(args: argparse.Namespace, settings: Settings) -> int:
+    kinds = ["api", "manual"] if args.kind == "both" else [args.kind]
+    for kind in kinds:
+        result = sync_official_docs(
+            version=args.version,
+            kind=kind,
+            root=settings.knowledge_sources_dir,
+            max_download_bytes=settings.max_doc_download_bytes,
+            max_files=settings.max_archive_files,
+            max_uncompressed_bytes=settings.max_archive_uncompressed_bytes,
+        )
+        print(f"[SYNC] {kind}: {result.files_extracted} files -> {result.extracted_to}")
+        kb = KnowledgeBase(settings.knowledge_db)
+        try:
+            report = kb.index_path(result.extracted_to, version=f"Blender {args.version} {kind.upper()}")
+            pruned = kb.prune_missing_sources(result.extracted_to)
+            _print({"sync": result.__dict__, "index": report, "prune": pruned})
+        finally:
+            kb.close()
+    return 0
+
+
+def cmd_index(args: argparse.Namespace, settings: Settings) -> int:
+    kb = KnowledgeBase(settings.knowledge_db)
+    try:
+        report = kb.index_path(args.path, version=args.version)
+        pruned = kb.prune_missing_sources(args.path) if Path(args.path).is_dir() else {"removed_sources": 0, "paths": []}
+        _print({"index": report, "prune": pruned})
+    finally:
+        kb.close()
+    return 0
+
+
+def _make_retriever(settings: Settings, kb: KnowledgeBase) -> HybridRetriever:
+    embedder = OllamaEmbedder(settings.ollama_base_url, settings.embedding_model) if settings.semantic_enabled else None
+    return HybridRetriever(kb, embedder=embedder, version=f"Blender {settings.blender_version}")
+
+
+def cmd_search(args: argparse.Namespace, settings: Settings) -> int:
+    kb = KnowledgeBase(settings.knowledge_db)
+    try:
+        retriever = _make_retriever(settings, kb)
+        _print({"query": args.query, "hits": retriever.search(args.query, top_k=args.top_k), "semantic": retriever.stats()})
+    finally:
+        kb.close()
+    return 0
+
+
+def cmd_doctor(settings: Settings) -> int:
+    kb = KnowledgeBase(settings.knowledge_db)
+    try:
+        retriever = _make_retriever(settings, kb)
+        result = {"stats": kb.stats(), "api_reference_coverage": kb.api_reference_coverage(version=f"Blender {settings.blender_version}"), "semantic": retriever.stats()}
+        _print(result)
+        coverage = result["api_reference_coverage"]
+        return 0 if coverage.get("verified_signatures", 0) == coverage.get("required", 0) else 2
+    finally:
+        kb.close()
+
+
+async def run_interactive(settings: Settings) -> int:
+    engine = AgentEngine(settings)
+    try:
+        status = await engine.connect()
+        print("=" * 76)
+        print("NUSANTARA AI — FULL LOCAL ENGINE")
+        print(f"Model: {settings.model} | Project: {settings.project_id}")
+        print(f"Blender MCP tools: {len(status['mcp_tools'])} | READ-ONLY: {engine.read_only}")
+        print("Perintah: /status /memory /readonly on|off /execute PLAN_ID /reject PLAN_ID /knowledge /exit")
+        print("Scope modeling awal: box/blockout dan road strip. Aset kompleks belum dieksekusi otomatis.")
+        print("=" * 76)
+        while True:
+            try:
+                text = input("\nKamu> ").strip()
+            except (EOFError, KeyboardInterrupt):
+                break
+            if not text:
+                continue
+            lower = text.casefold()
+            if lower in {"/exit", "/quit", "/keluar"}:
+                break
+            if lower == "/status":
+                _print(engine.status())
+                continue
+            if lower == "/memory":
+                print(engine.memory.build_context_packet(settings.project_id, max_chars=9000))
+                _print(engine.memory_ext.get_task_graph(settings.project_id))
+                continue
+            if lower == "/readonly on":
+                engine.set_read_only(True)
+                print("[SAFETY] READ-ONLY aktif.")
+                continue
+            if lower == "/readonly off":
+                engine.set_read_only(False)
+                print("[SAFETY] READ-ONLY nonaktif. Eksekusi tetap memerlukan /execute PLAN_ID dan jawaban YA.")
+                continue
+            if lower == "/knowledge":
+                kb = KnowledgeBase(settings.knowledge_db)
+                try:
+                    _print({"stats": kb.stats(), "coverage": kb.api_reference_coverage()})
+                finally:
+                    kb.close()
+                continue
+            if lower.startswith("/reject "):
+                plan_id = text.split(maxsplit=1)[1]
+                engine.reject_plan(plan_id)
+                print("Plan ditolak; task dibatalkan dan scene tidak berubah.")
+                continue
+            if lower.startswith("/execute "):
+                plan_id = text.split(maxsplit=1)[1]
+                if engine.read_only:
+                    print("READ-ONLY aktif. Jalankan /readonly off terlebih dahulu jika memang ingin mengeksekusi.")
+                    continue
+                record = engine.memory_ext.get_plan(settings.project_id, plan_id)
+                if not record:
+                    print("Plan tidak ditemukan.")
+                    continue
+                print(json.dumps(record["plan"], ensure_ascii=False, indent=2))
+                answer = input("Ketik YA untuk menyetujui seluruh operation pada plan ini: ").strip()
+                if answer != "YA":
+                    print("Tidak disetujui. Scene tidak diubah.")
+                    continue
+                try:
+                    result = await engine.approve_and_execute(plan_id, confirmed=True)
+                    _print(result)
+                except Exception as exc:
+                    print(f"[EXECUTION ERROR] {type(exc).__name__}: {exc}")
+                continue
+
+            try:
+                result = await engine.chat(text)
+                if result["kind"] == "plan":
+                    print("\nNusantara AI:\n" + result["answer"])
+                    _print(result["plan"])
+                    print(f"\nUntuk mengeksekusi setelah meninjau plan: /readonly off lalu /execute {result['plan']['plan_id']}")
+                else:
+                    print("\nNusantara AI:\n" + result["answer"])
+            except Exception as exc:
+                print(f"[AGENT ERROR] {type(exc).__name__}: {exc}")
+    finally:
+        await engine.close()
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="nusantara-ai", description="Nusantara AI local Blender agent engine")
+    sub = parser.add_subparsers(dest="command")
+    sync = sub.add_parser("sync-docs", help="Unduh dokumentasi resmi Blender dari docs.blender.org")
+    sync.add_argument("--version", default="5.3")
+    sync.add_argument("--kind", choices=["api", "manual", "both"], default="both")
+    index = sub.add_parser("index", help="Indeks file dokumentasi lokal")
+    index.add_argument("--path", default=None)
+    index.add_argument("--version", default="Blender 5.3")
+    search = sub.add_parser("search", help="Cari dokumentasi lokal")
+    search.add_argument("query", nargs="+")
+    search.add_argument("--top-k", type=int, default=6)
+    sub.add_parser("doctor", help="Periksa kesehatan Knowledge Brain")
+    embeddings = sub.add_parser("embeddings", help="Bangun indeks semantic opsional melalui Ollama")
+    embeddings.add_argument("--limit", type=int, default=0)
+    embeddings.add_argument("--batch-size", type=int, default=24)
+    sub.add_parser("run", help="Jalankan agent terminal interaktif")
+    sub.add_parser("serve", help="Jalankan API lokal untuk Flutter Windows")
+    args = parser.parse_args(argv)
+    settings = Settings()
+    settings.ensure_directories()
+
+    if args.command == "sync-docs":
+        return cmd_sync(args, settings)
+    if args.command == "index":
+        path = args.path or str(settings.knowledge_sources_dir)
+        return cmd_index(argparse.Namespace(path=path, version=args.version), settings)
+    if args.command == "search":
+        return cmd_search(argparse.Namespace(query=" ".join(args.query), top_k=args.top_k), settings)
+    if args.command == "doctor":
+        return cmd_doctor(settings)
+    if args.command == "embeddings":
+        if not settings.embedding_model:
+            print("Set NUSA_EMBED_MODEL terlebih dahulu, misalnya model embedding yang sudah di-pull di Ollama.", file=sys.stderr)
+            return 2
+        kb = KnowledgeBase(settings.knowledge_db)
+        try:
+            retriever = _make_retriever(settings, kb)
+            _print(retriever.build_embedding_index(limit=args.limit, batch_size=args.batch_size))
+        finally:
+            kb.close()
+        return 0
+    if args.command == "run":
+        return asyncio.run(run_interactive(settings))
+    if args.command == "serve":
+        from .desktop_server import main as serve_main
+        return serve_main()
+    if args.command is None:
+        parser.print_help()
+        return 0
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

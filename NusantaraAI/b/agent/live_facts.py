@@ -1,0 +1,356 @@
+"""Deterministic extraction and answers for live Blender MCP facts.
+
+This module contains no Blender mutations and no LLM calls. It converts known
+MCP read-tool results into stable facts and answers narrow factual questions
+without asking the language model to reconstruct counts or object lists.
+Python 3.10+.
+"""
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+from typing import Any
+
+
+def _unwrap_result(value: Any) -> Any:
+    """Unwrap common MCP `{status, result}` envelopes without guessing fields."""
+    current = value
+    for _ in range(4):
+        if not isinstance(current, dict) or "result" not in current:
+            break
+        if current.get("status") not in (None, "ok"):
+            break
+        nested = current.get("result")
+        if not isinstance(nested, dict):
+            break
+        current = nested
+    return current
+
+
+def parse_mcp_result(result: Any) -> dict[str, Any]:
+    """Extract a JSON dictionary from structuredContent or text content."""
+    is_error = getattr(result, "isError", getattr(result, "is_error", False))
+    if is_error:
+        raise ValueError("MCP menandai hasil sebagai error.")
+
+    structured = getattr(
+        result,
+        "structuredContent",
+        getattr(result, "structured_content", None),
+    )
+    if isinstance(structured, dict):
+        parsed: Any = structured
+    else:
+        parsed = None
+        for block in getattr(result, "content", []) or []:
+            text_value = getattr(block, "text", None)
+            if not text_value:
+                continue
+            try:
+                candidate = json.loads(text_value)
+            except (TypeError, json.JSONDecodeError):
+                continue
+            if isinstance(candidate, dict):
+                parsed = candidate
+                break
+    if not isinstance(parsed, dict):
+        raise ValueError("Hasil MCP tidak berisi object JSON yang dapat dibaca.")
+    unwrapped = _unwrap_result(parsed)
+    if not isinstance(unwrapped, dict):
+        raise ValueError("Payload MCP setelah unwrap bukan object.")
+    if unwrapped.get("status") not in (None, "ok"):
+        raise ValueError(f"Status MCP bukan ok: {unwrapped.get('status')!r}")
+    return unwrapped
+
+
+def _walk_collection_tree(nodes: Any, output: list[dict[str, Any]]) -> None:
+    if not isinstance(nodes, list):
+        return
+    for node in nodes:
+        if not isinstance(node, dict):
+            continue
+        output.append(node)
+        objects = node.get("objects")
+        if isinstance(objects, list):
+            for item in objects:
+                if isinstance(item, dict) and isinstance(item.get("name"), str):
+                    output.append({"_object": True, **item})
+        _walk_collection_tree(node.get("children"), output)
+
+
+def extract_live_facts(tool_payloads: dict[str, dict[str, Any]]) -> dict[str, Any]:
+    """Normalize the three preflight tool payloads into an explicit fact model."""
+    objects_summary = tool_payloads.get("get_objects_summary", {})
+    datablock_summary = tool_payloads.get("get_blendfile_summary_datablocks", {})
+    path_summary = tool_payloads.get("get_blendfile_summary_path_info", {})
+
+    # Some wrappers have already been unwrapped; tolerate one extra envelope.
+    objects_summary = _unwrap_result(objects_summary)
+    datablock_summary = _unwrap_result(datablock_summary)
+    path_summary = _unwrap_result(path_summary)
+
+    raw_objects: list[dict[str, Any]] = []
+    flat_objects = objects_summary.get("objects")
+    if isinstance(flat_objects, list):
+        raw_objects.extend(item for item in flat_objects if isinstance(item, dict))
+    else:
+        tree = objects_summary.get("collections", [])
+        walked: list[dict[str, Any]] = []
+        _walk_collection_tree(tree, walked)
+        raw_objects.extend(item for item in walked if item.get("_object"))
+
+    # De-duplicate objects if the server exposes both flat and nested views.
+    objects: list[dict[str, Any]] = []
+    seen_names: set[str] = set()
+    for item in raw_objects:
+        name = item.get("name")
+        object_type = item.get("type")
+        if not isinstance(name, str) or not isinstance(object_type, str):
+            continue
+        if name in seen_names:
+            continue
+        seen_names.add(name)
+        objects.append({
+            "name": name,
+            "type": object_type,
+            "data_name": item.get("data_name"),
+            "selected": item.get("selected") if isinstance(item.get("selected"), bool) else None,
+            "visible": item.get("visible") if isinstance(item.get("visible"), bool) else None,
+            "collection": item.get("collection"),
+        })
+
+    counts = datablock_summary.get("datablock_counts")
+    if not isinstance(counts, dict):
+        counts = {}
+    clean_counts = {
+        str(key): value
+        for key, value in counts.items()
+        if isinstance(value, int) and not isinstance(value, bool) and value >= 0
+    }
+
+    collections_tree: list[dict[str, Any]] = []
+    _walk_collection_tree(objects_summary.get("collections", []), collections_tree)
+    collection_node_names = [
+        item.get("name") for item in collections_tree
+        if not item.get("_object") and isinstance(item.get("name"), str)
+    ]
+
+    selected_values = [item["selected"] for item in objects if item["selected"] is not None]
+    selected_names = [item["name"] for item in objects if item["selected"] is True]
+
+    return {
+        "available": bool(tool_payloads),
+        "scene_name": objects_summary.get("scene_name"),
+        "active_workspace": objects_summary.get("active_workspace"),
+        "active_object": objects_summary.get("active_object"),
+        "object_mode": objects_summary.get("object_mode"),
+        "camera_object": objects_summary.get("camera_object"),
+        "objects": objects,
+        "object_count": len(objects),
+        "object_type_counts": _count_types(objects),
+        "selected_object_names": selected_names,
+        "selected_object_count": len(selected_names) if len(selected_values) == len(objects) else None,
+        "selection_complete": len(selected_values) == len(objects),
+        "datablock_counts": clean_counts,
+        "collections_in_hierarchy": collection_node_names,
+        "file": {
+            "filepath": path_summary.get("filepath"),
+            "is_saved": path_summary.get("is_saved"),
+            "is_dirty": path_summary.get("is_dirty"),
+            "age_seconds": path_summary.get("age_seconds"),
+            "file_size_bytes": path_summary.get("file_size_bytes"),
+            "backups": path_summary.get("backups"),
+        },
+        "tools_succeeded": sorted(tool_payloads.keys()),
+    }
+
+
+def _count_types(objects: list[dict[str, Any]]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for item in objects:
+        kind = item["type"]
+        counts[kind] = counts.get(kind, 0) + 1
+    return dict(sorted(counts.items()))
+
+
+def build_live_context_text(facts: dict[str, Any]) -> str:
+    """Render only extracted facts; label missing values explicitly."""
+    if not facts.get("available"):
+        return "FAKTA LIVE: tidak tersedia; jangan mengklaim keadaan scene saat ini."
+    lines = [
+        "=== FAKTA LIVE BLENDER (PREFLIGHT MCP GILIRAN INI) ===",
+        f"Scene: {facts.get('scene_name')!r}",
+        f"Workspace aktif: {facts.get('active_workspace')!r}",
+        f"Object aktif: {facts.get('active_object')!r}",
+        f"Jumlah object dari daftar object unik: {facts.get('object_count')}",
+        "Daftar object (nama dan tipe):",
+    ]
+    for item in facts.get("objects", []):
+        lines.append(f"- {item['name']} | {item['type']} | selected={item.get('selected')}")
+    lines.append(f"Selected object names: {facts.get('selected_object_names')}")
+    lines.append(f"Selection complete: {facts.get('selection_complete')}")
+    lines.append("Jumlah datablock yang benar-benar diberikan tool:")
+    if facts.get("datablock_counts"):
+        for key, value in sorted(facts["datablock_counts"].items()):
+            lines.append(f"- {key}: {value}")
+    else:
+        lines.append("- Tidak tersedia dari tool live.")
+    file_info = facts.get("file", {})
+    lines.extend([
+        "Status file live:",
+        f"- filepath: {file_info.get('filepath')!r}",
+        f"- is_saved: {file_info.get('is_saved')!r}",
+        f"- is_dirty: {file_info.get('is_dirty')!r}",
+        "PERINGATAN: jumlah datablock mesh bukan jumlah object MESH.",
+        "Jangan mengarang nama material, mesh datablock, atau properti yang tidak ada di payload live.",
+        "=== AKHIR FAKTA LIVE BLENDER ===",
+    ])
+    return "\n".join(lines)
+
+
+def _format_datablock_counts(facts: dict[str, Any]) -> str:
+    counts = facts.get("datablock_counts", {})
+    if not counts:
+        return "Jumlah datablock tidak tersedia dari hasil live MCP."
+    preferred = ["all_ids", "objects", "meshes", "curves", "cameras", "lights", "materials", "collections", "images", "libraries", "scenes", "worlds", "actions", "texts", "screens", "workspaces"]
+    rows = [f"- {key}: {counts[key]}" for key in preferred if key in counts]
+    rows.extend(f"- {key}: {value}" for key, value in sorted(counts.items()) if key not in preferred)
+    return "Jumlah datablock LIVE dari `get_blendfile_summary_datablocks`:\n" + "\n".join(rows) + "\n\nCatatan: `meshes` adalah jumlah mesh datablock, bukan jumlah object bertipe MESH. `collections` mengikuti angka datablock yang dilaporkan Blender; root `Scene Collection` pada hierarchy tidak otomatis dihitung sebagai datablock collection."
+
+
+def _format_objects(facts: dict[str, Any]) -> str:
+    objects = facts.get("objects", [])
+    if not objects:
+        return "Tool live belum memberikan daftar object yang dapat diverifikasi."
+    rows = ["Daftar object LIVE dari `get_objects_summary`:"]
+    for index, item in enumerate(objects, 1):
+        rows.append(f"{index}. {item['name']} — {item['type']}")
+    rows.append(f"Total object terdaftar: {len(objects)}")
+    rows.append("Jumlah object per tipe: " + ", ".join(f"{k}={v}" for k, v in facts.get("object_type_counts", {}).items()))
+    if facts.get("selection_complete"):
+        rows.append(f"Object terpilih: {facts.get('selected_object_names')} (total {facts.get('selected_object_count')})")
+    else:
+        rows.append("Status selected tidak lengkap dari payload live; jumlah object terpilih belum dapat diverifikasi.")
+    return "\n".join(rows)
+
+
+def _format_file(facts: dict[str, Any]) -> str:
+    info = facts.get("file", {})
+    filepath = info.get("filepath")
+    is_saved = info.get("is_saved")
+    is_dirty = info.get("is_dirty")
+    if is_saved is None and filepath is None:
+        return "Informasi file live tidak tersedia dari MCP."
+    path_text = filepath if filepath else "(filepath kosong / belum memiliki path tersimpan)"
+    lines = [
+        "Informasi file Blender LIVE dari `get_blendfile_summary_path_info`:",
+        f"- Filepath: {path_text}",
+        f"- Is saved: {is_saved}",
+        f"- Is dirty: {is_dirty}",
+    ]
+    if is_saved is False:
+        lines.append("- Kesimpulan: file belum disimpan ke lokasi .blend.")
+    if is_dirty is True:
+        lines.append("- Kesimpulan: ada perubahan pada sesi yang belum disimpan.")
+    for key in ("age_seconds", "file_size_bytes", "backups"):
+        if info.get(key) is not None:
+            lines.append(f"- {key}: {info[key]}")
+    return "\n".join(lines)
+
+
+def _format_decisions(memory: Any, project_id: str) -> str:
+    decisions = memory.list_decisions(project_id, statuses={"approved"}, limit=50)
+    if not decisions:
+        return "Belum ada keputusan desain berstatus APPROVED di memori proyek."
+    lines = ["Keputusan desain APPROVED (data SQLite):"]
+    for idx, item in enumerate(decisions, 1):
+        lines.append(f"{idx}. [{item['status'].upper()}] {item['category']} — {item['title']}: {item['content']}")
+    return "\n".join(lines)
+
+
+def _format_tasks(memory: Any, project_id: str) -> str:
+    tasks = memory.list_tasks(project_id, statuses={"planned", "in_progress", "blocked"}, limit=50)
+    if not tasks:
+        return "Tidak ada task aktif (planned, in_progress, blocked) di memori proyek."
+    lines = ["Task aktif dari SQLite (bukan bukti object sudah dibuat):"]
+    for idx, item in enumerate(tasks, 1):
+        lines.append(f"{idx}. [{item['status'].upper()}] {item['title']}: {item['description']}")
+    return "\n".join(lines)
+
+
+def _format_source_distinction(facts: dict[str, Any], memory: Any, project_id: str) -> str:
+    latest = memory.get_latest_snapshot(project_id)
+    if latest:
+        snapshot_time = latest.get("captured_at_utc")
+        try:
+            dt = datetime.fromisoformat(str(snapshot_time).replace("Z", "+00:00"))
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            age = max(0, int((datetime.now(timezone.utc) - dt.astimezone(timezone.utc)).total_seconds()))
+            age_text = f"{age // 60} menit {age % 60} detik"
+        except (TypeError, ValueError):
+            age_text = "umur tidak dapat dihitung"
+    else:
+        snapshot_time = None
+        age_text = "belum ada snapshot tersimpan"
+    return "\n".join([
+        "1. FAKTA LIVE BLENDER: hasil pembacaan MCP pada giliran ini; dipakai untuk object, jumlah datablock, dan status file saat ini.",
+        f"   - Tool live berhasil: {', '.join(facts.get('tools_succeeded', [])) or 'tidak ada'}.",
+        f"   - Object yang terdeteksi sekarang: {facts.get('object_count', 'tidak diketahui')}.",
+        "2. SNAPSHOT JSON / SNAPSHOT SQLITE: rekaman historis saat diambil, bukan kondisi live.",
+        f"   - Waktu capture snapshot terakhir: {snapshot_time or 'belum tersedia'}; umur sekarang: {age_text}.",
+        "   - Snapshot tidak boleh digunakan untuk mengoreksi fakta live yang berbeda.",
+        "3. MEMORI PROYEK: keputusan desain dan status task yang tersimpan di SQLite; bukan fakta geometri Blender.",
+        "   - Keputusan APPROVED menjadi batasan desain; task PLANNED/IN_PROGRESS bukan bukti implementasi.",
+        "   - Gunakan live MCP untuk fakta keberadaan object, SQLite untuk keputusan dan task.",
+    ])
+
+
+def answer_deterministic_query(
+    user_text: str,
+    live_facts: dict[str, Any],
+    memory: Any,
+    project_id: str,
+) -> str | None:
+    """Answer narrow fact/memory queries from data; return None for creative tasks."""
+    text = re.sub(r"\s+", " ", user_text.casefold()).strip()
+    if not text:
+        return None
+
+    if "audit" in text and ("scene" in text or "blender" in text):
+        return "AUDIT LIVE SCENE (data deterministik MCP)\n\n" + "\n\n".join((
+            _format_objects(live_facts),
+            _format_datablock_counts(live_facts),
+            _format_file(live_facts),
+        ))
+
+    asks_object_list = (
+        ("object" in text or "objek" in text)
+        and any(word in text for word in ("nama", "jenis", "tipe", "daftar", "semua", "ada", "berapa"))
+        and not any(word in text for word in ("material", "modifier", "detail", "dimensi", "ukuran"))
+    )
+    if asks_object_list:
+        return _format_objects(live_facts)
+
+    if "datablock" in text and any(word in text for word in ("jumlah", "berapa", "count", "rincian", "total")):
+        return _format_datablock_counts(live_facts)
+
+    if ("file" in text and any(word in text for word in ("blender", "blend", "status", "informasi", "path", "simpan"))) or "is_saved" in text:
+        return _format_file(live_facts)
+
+    if ("keputusan" in text and any(word in text for word in ("desain", "memori", "tersimpan", "approved"))) or "decision" in text:
+        return _format_decisions(memory, project_id)
+
+    if ("task" in text or "tugas" in text) and any(word in text for word in ("aktif", "tersisa", "belum selesai", "planned", "berjalan")):
+        return _format_tasks(memory, project_id)
+
+    if ("bedakan" in text or "perbedaan" in text or "bandingkan" in text) and all(term in text for term in ("live", "snapshot", "memori")):
+        return _format_source_distinction(live_facts, memory, project_id)
+
+    if "object terpilih" in text or "selected object" in text or "yang terpilih" in text:
+        if live_facts.get("selection_complete"):
+            return f"Object terpilih menurut live MCP: {live_facts.get('selected_object_names')} (jumlah {live_facts.get('selected_object_count')})."
+        return "Informasi selection belum lengkap pada payload live MCP; belum dapat diverifikasi."
+
+    return None

@@ -131,6 +131,16 @@ class KnowledgeBrainTests(unittest.TestCase):
         paths = [hit["source_path"] for hit in hits]
         self.assertEqual(len(paths), len(set(paths)))
 
+    def test_search_can_filter_documentation_version(self):
+        (self.docs / "api_53.md").write_text("# API 5.3\n\nBlender object link method.", encoding="utf-8")
+        (self.docs / "api_54.md").write_text("# API 5.4\n\nBlender object link method changed.", encoding="utf-8")
+        # Index separately so both source versions can coexist in one local database.
+        self.kb.index_path(self.docs / "api_53.md", version="Blender 5.3 API")
+        self.kb.index_path(self.docs / "api_54.md", version="Blender 5.4 API")
+        hits = self.kb.search("object link method", version="Blender 5.3")
+        self.assertTrue(hits)
+        self.assertTrue(all(str(hit.get("version", "")).startswith("Blender 5.3") for hit in hits))
+
     def test_api_reference_coverage_reports_indexed_pages(self):
         for filename, text in {
             "bpy.types.BlendDataMeshes.html": "new(name)",
@@ -143,6 +153,38 @@ class KnowledgeBrainTests(unittest.TestCase):
         result = self.kb.api_reference_coverage()
         self.assertEqual(result["indexed"], 4)
         self.assertEqual(result["required"], 4)
+
+    def test_manifest_metadata_is_attached_to_indexed_sources(self):
+        import json
+        (self.docs / "_nusaai_sync_manifest.json").write_text(json.dumps({
+            "page_url": "https://docs.blender.org/api/5.3/",
+            "archive_url": "https://docs.blender.org/api/5.3/blender_python_reference_5_3.zip",
+            "license_name": "Preserve upstream notice",
+            "attribution": "Blender Foundation",
+            "sha256": "abc123",
+            "synced_at": "2026-12-28T00:00:00+00:00",
+        }), encoding="utf-8")
+        (self.docs / "api.md").write_text("# Mesh API\n\nBlender mesh data-block reference.", encoding="utf-8")
+        report = self.kb.index_path(self.docs, version="Blender 5.3 API")
+        self.assertEqual(report["sources_added"], 1)
+        hits = self.kb.search("Blender mesh data-block")
+        self.assertTrue(hits)
+        self.assertEqual(hits[0]["source_url"], "https://docs.blender.org/api/5.3/")
+        self.assertEqual(hits[0]["license_name"], "Preserve upstream notice")
+
+    def test_prune_missing_sources_only_inside_requested_root(self):
+        other = self.root / "other"
+        other.mkdir()
+        (other / "keep.md").write_text("Blender collection docs.", encoding="utf-8")
+        doomed = self.docs / "remove.md"
+        doomed.write_text("A unique obsolete chunk.", encoding="utf-8")
+        self.kb.index_path(other)
+        self.kb.index_path(self.docs)
+        doomed.unlink()
+        result = self.kb.prune_missing_sources(self.docs)
+        self.assertEqual(result["removed_sources"], 1)
+        self.assertFalse(self.kb.search("unique obsolete chunk"))
+        self.assertTrue(self.kb.search("Blender collection docs"))
 
     def test_empty_query_returns_no_hits(self):
         self.assertEqual(self.kb.search("apa dan bagaimana"), [])

@@ -17,9 +17,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Iterable
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 ALLOWED_EXTENSIONS = {".py", ".md", ".rst", ".txt", ".html", ".htm", ".json", ".yaml", ".yml", ".toml"}
 IGNORED_DIRS = {".git", ".venv", "venv", "__pycache__", "node_modules", "runtime", "build", "dist", ".mypy_cache", ".pytest_cache"}
+IGNORED_FILES = {"_nusaai_sync_manifest.json"}
 MAX_FILE_BYTES = 4 * 1024 * 1024
 DEFAULT_CHUNK_CHARS = 1_500
 DEFAULT_OVERLAP_CHARS = 180
@@ -43,14 +44,14 @@ TERM_EXPANSIONS = {
 # Canonical Blender API identifiers mapped to the official RNA reference page
 # and the method signature to surface from that page.
 API_REFERENCE_MAP = {
-    "bpy.data.meshes.new": ("BlendDataMeshes", "new("),
-    "bpy.data.objects.new": ("BlendDataObjects", "new("),
-    "collection.objects.link": ("CollectionObjects", "link("),
-    "bpy.context.collection.objects.link": ("CollectionObjects", "link("),
-    "view_layer.active_layer_collection.collection.objects.link": ("CollectionObjects", "link("),
+    "bpy.data.meshes.new": ("BlendDataMeshes", "new(name)"),
+    "bpy.data.objects.new": ("BlendDataObjects", "new(name, object_data)"),
+    "collection.objects.link": ("CollectionObjects", "link(object)"),
+    "bpy.context.collection.objects.link": ("CollectionObjects", "link(object)"),
+    "view_layer.active_layer_collection.collection.objects.link": ("CollectionObjects", "link(object)"),
     "bpy.data.collections.new": ("BlendDataCollections", "new("),
-    "mesh.from_pydata": ("Mesh", "from_pydata("),
-    "from_pydata": ("Mesh", "from_pydata("),
+    "mesh.from_pydata": ("Mesh", "from_pydata(vertices, edges, faces"),
+    "from_pydata": ("Mesh", "from_pydata(vertices, edges, faces"),
 }
 
 
@@ -308,6 +309,16 @@ class KnowledgeBase:
                         chunk_count INTEGER NOT NULL DEFAULT 0,
                         indexed_at TEXT NOT NULL
                     );
+                    CREATE TABLE IF NOT EXISTS kb_source_provenance (
+                        source_id INTEGER PRIMARY KEY REFERENCES kb_sources(id) ON DELETE CASCADE,
+                        source_url TEXT,
+                        archive_url TEXT,
+                        license_name TEXT,
+                        attribution TEXT,
+                        archive_sha256 TEXT,
+                        fetched_at TEXT,
+                        metadata_json TEXT NOT NULL DEFAULT '{}'
+                    );
                     CREATE TABLE IF NOT EXISTS kb_chunks (
                         id INTEGER PRIMARY KEY,
                         source_id INTEGER NOT NULL REFERENCES kb_sources(id) ON DELETE CASCADE,
@@ -361,13 +372,30 @@ class KnowledgeBase:
             root = target
             files = []
             for child in target.rglob("*"):
-                if any(part in IGNORED_DIRS for part in child.parts):
+                if any(
+                    part in IGNORED_DIRS
+                    or ".previous-" in part
+                    or ".staging-" in part
+                    for part in child.parts
+                ):
+                    continue
+                if child.name in IGNORED_FILES:
                     continue
                 if child.is_file() and child.suffix.lower() in ALLOWED_EXTENSIONS:
                     files.append(child)
                     if len(files) > max_files:
                         raise ValueError(f"Jumlah file melebihi batas {max_files}; indeks sumber terpisah.")
             files.sort()
+        manifest: dict[str, Any] = {}
+        if target.is_dir():
+            manifest_path = target / "_nusaai_sync_manifest.json"
+            if manifest_path.is_file():
+                try:
+                    loaded = json.loads(manifest_path.read_text(encoding="utf-8"))
+                    if isinstance(loaded, dict):
+                        manifest = loaded
+                except (OSError, json.JSONDecodeError):
+                    manifest = {}
         report = {"files_seen": len(files), "sources_added": 0, "sources_updated": 0, "sources_unchanged": 0, "chunks_added": 0, "errors": []}
         for file_path in files:
             try:
@@ -385,6 +413,14 @@ class KnowledgeBase:
                 with self._connection() as conn:
                     existing = conn.execute("SELECT id, checksum, version FROM kb_sources WHERE source_path=?", (relative,)).fetchone()
                     if existing and existing["checksum"] == checksum and (existing["version"] or None) == version:
+                        if manifest:
+                            conn.execute(
+                                "INSERT INTO kb_source_provenance(source_id,source_url,archive_url,license_name,attribution,archive_sha256,fetched_at,metadata_json) "
+                                "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(source_id) DO UPDATE SET "
+                                "source_url=excluded.source_url,archive_url=excluded.archive_url,license_name=excluded.license_name,"
+                                "attribution=excluded.attribution,archive_sha256=excluded.archive_sha256,fetched_at=excluded.fetched_at,metadata_json=excluded.metadata_json",
+                                (int(existing["id"]), manifest.get("page_url"), manifest.get("archive_url"), manifest.get("license_name"), manifest.get("attribution"), manifest.get("sha256"), manifest.get("synced_at"), json.dumps(manifest, ensure_ascii=False, sort_keys=True)),
+                            )
                         report["sources_unchanged"] += 1
                         continue
                     if existing:
@@ -398,12 +434,20 @@ class KnowledgeBase:
                         report["sources_added"] += 1
                     for index, chunk in enumerate(chunks):
                         conn.execute("INSERT INTO kb_chunks(source_id,chunk_index,title,heading,content,line_start,line_end,checksum) VALUES(?,?,?,?,?,?,?,?)", (source_id, index, title, chunk["heading"], chunk["content"], chunk["line_start"], chunk["line_end"], self._hash(chunk["content"])))
+                    if manifest:
+                        conn.execute(
+                            "INSERT INTO kb_source_provenance(source_id,source_url,archive_url,license_name,attribution,archive_sha256,fetched_at,metadata_json) "
+                            "VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(source_id) DO UPDATE SET "
+                            "source_url=excluded.source_url,archive_url=excluded.archive_url,license_name=excluded.license_name," 
+                            "attribution=excluded.attribution,archive_sha256=excluded.archive_sha256,fetched_at=excluded.fetched_at,metadata_json=excluded.metadata_json",
+                            (source_id, manifest.get("page_url"), manifest.get("archive_url"), manifest.get("license_name"), manifest.get("attribution"), manifest.get("sha256"), manifest.get("synced_at"), json.dumps(manifest, ensure_ascii=False, sort_keys=True)),
+                        )
                 report["chunks_added"] += len(chunks)
             except Exception as exc:
                 report["errors"].append({"file": str(file_path), "error": f"{type(exc).__name__}: {exc}"})
         return report
 
-    def _search_api_references(self, symbols: list[str], *, limit: int) -> list[dict[str, Any]]:
+    def _search_api_references(self, symbols: list[str], *, limit: int, version: str | None = None) -> list[dict[str, Any]]:
         """Prioritize exact official API class pages for known Blender symbols."""
         hits: list[dict[str, Any]] = []
         seen_sources: set[str] = set()
@@ -419,15 +463,17 @@ class KnowledgeBase:
                     """
                     SELECT c.id, s.source_path, s.source_type, s.title AS source_title,
                            s.version, c.heading, c.content, c.line_start, c.line_end,
-                           c.checksum,
+                           c.checksum, p.source_url, p.license_name, p.attribution,
                            CASE WHEN instr(lower(c.content), ?) > 0 THEN 0 ELSE 1 END AS signature_rank
                     FROM kb_chunks c
                     JOIN kb_sources s ON s.id = c.source_id
+                    LEFT JOIN kb_source_provenance p ON p.source_id=s.id
                     WHERE lower(s.source_path) LIKE ?
+                      AND (? IS NULL OR s.version LIKE ?)
                     ORDER BY signature_rank ASC, c.chunk_index ASC
                     LIMIT 4
                     """,
-                    (signature_lower, path_pattern),
+                    (signature_lower, path_pattern, version, f"{version}%" if version else None),
                 ).fetchall()
                 for row in rows:
                     item = dict(row)
@@ -442,7 +488,7 @@ class KnowledgeBase:
                         return hits
         return hits
 
-    def search(self, query: str, *, top_k: int = 5) -> list[dict[str, Any]]:
+    def search(self, query: str, *, top_k: int = 5, version: str | None = None) -> list[dict[str, Any]]:
         if not isinstance(query, str) or not query.strip():
             return []
         top_k = max(1, min(int(top_k), 12))
@@ -450,24 +496,33 @@ class KnowledgeBase:
         # Known Blender API calls should lead to their authoritative RNA pages,
         # not generic example pages that merely contain the same text.
         api_symbols = _requested_api_symbols(query)
-        direct_hits = self._search_api_references(api_symbols, limit=top_k) if api_symbols else []
+        direct_hits = self._search_api_references(api_symbols, limit=top_k, version=version) if api_symbols else []
+
+        # For a recognized Blender API symbol or mesh-creation workflow, never
+        # mix unrelated BM25 pages into the result. Missing canonical pages should
+        # appear as missing evidence, not be silently replaced by a similar page.
+        if api_symbols:
+            return direct_hits[:top_k]
 
         tokens = _tokens(query)
         if not tokens:
-            return direct_hits
+            return []
         match_query = " OR ".join('"' + token.replace('"', '""') + '"' for token in tokens)
         with self._connection() as conn:
             rows = conn.execute("""
                 SELECT c.id, s.source_path, s.source_type, s.title AS source_title,
                        s.version, c.heading, c.content, c.line_start, c.line_end,
-                       c.checksum, bm25(kb_fts, 5.0, 3.0, 1.0) AS score
+                       c.checksum, p.source_url, p.license_name, p.attribution,
+                       bm25(kb_fts, 5.0, 3.0, 1.0) AS score
                 FROM kb_fts
                 JOIN kb_chunks c ON c.id = kb_fts.rowid
                 JOIN kb_sources s ON s.id = c.source_id
+                LEFT JOIN kb_source_provenance p ON p.source_id=s.id
                 WHERE kb_fts MATCH ?
+                  AND (? IS NULL OR s.version LIKE ?)
                 ORDER BY score ASC, c.id ASC
                 LIMIT ?
-            """, (match_query, min(100, top_k * 12))).fetchall()
+            """, (match_query, version, f"{version}%" if version else None, min(100, top_k * 12))).fetchall()
 
         # One best chunk per source file prevents a single long page from
         # filling all top-k slots with duplicate/adjacent chunks.
@@ -489,8 +544,8 @@ class KnowledgeBase:
                 break
         return results[:top_k]
 
-    def build_context(self, query: str, *, top_k: int = 4, max_chars: int = 4_000) -> tuple[str, list[dict[str, Any]]]:
-        hits = self.search(query, top_k=top_k)
+    def build_context(self, query: str, *, top_k: int = 4, max_chars: int = 4_000, version: str | None = None) -> tuple[str, list[dict[str, Any]]]:
+        hits = self.search(query, top_k=top_k, version=version)
         if not hits:
             return "", []
         lines = [
@@ -525,25 +580,62 @@ class KnowledgeBase:
             by_type = conn.execute("SELECT source_type, COUNT(*) AS total FROM kb_sources GROUP BY source_type ORDER BY source_type").fetchall()
         return {"database": str(self.db_path), "sources": int(sources), "chunks": int(chunks), "source_types": {row["source_type"]: row["total"] for row in by_type}, "fts5": True}
 
-    def api_reference_coverage(self) -> dict[str, Any]:
-        """Report whether the canonical API pages needed for mesh creation are indexed."""
-        required = {
-            "bpy.data.meshes.new": "BlendDataMeshes",
-            "bpy.data.objects.new": "BlendDataObjects",
-            "collection.objects.link": "CollectionObjects",
-            "mesh.from_pydata": "Mesh",
-        }
+    def prune_missing_sources(self, root: str | Path) -> dict[str, Any]:
+        """Remove indexed sources inside root that no longer exist on disk.
+
+        FTS and optional embedding rows are removed through SQLite triggers/FKs.
+        Files outside root are never touched.
+        """
+        base = Path(root).expanduser().resolve()
+        removed: list[str] = []
         with self._connection() as conn:
-            indexed_paths = {
-                row["source_path"].casefold()
-                for row in conn.execute("SELECT source_path FROM kb_sources").fetchall()
+            rows = conn.execute("SELECT id, source_path FROM kb_sources").fetchall()
+            for row in rows:
+                source = Path(str(row["source_path"]))
+                try:
+                    resolved = source.resolve()
+                    resolved.relative_to(base)
+                except (OSError, ValueError):
+                    continue
+                if not resolved.exists():
+                    conn.execute("DELETE FROM kb_sources WHERE id=?", (row["id"],))
+                    removed.append(str(source))
+        return {"root": str(base), "removed_sources": len(removed), "paths": removed}
+
+    def api_reference_coverage(self, *, version: str | None = None) -> dict[str, Any]:
+        """Verify that canonical API pages AND their expected signatures are indexed."""
+        required = {
+            "bpy.data.meshes.new": ("BlendDataMeshes", "new(name)"),
+            "mesh.from_pydata": ("Mesh", "from_pydata(vertices, edges, faces"),
+            "bpy.data.objects.new": ("BlendDataObjects", "new(name, object_data)"),
+            "collection.objects.link": ("CollectionObjects", "link(object)"),
+        }
+        checks: dict[str, Any] = {}
+        with self._connection() as conn:
+            rows = conn.execute(
+                "SELECT c.id, s.source_path, s.version, c.content, c.line_start, c.line_end "
+                "FROM kb_chunks c JOIN kb_sources s ON s.id=c.source_id "
+                "WHERE (? IS NULL OR s.version LIKE ?)",
+                (version, f"{version}%" if version else None),
+            ).fetchall()
+        normalized = [(dict(row), str(row["source_path"]).replace("\\", "/").casefold(), str(row["content"]).casefold()) for row in rows]
+        for symbol, (class_name, signature) in required.items():
+            expected_page = f"bpy.types.{class_name.casefold()}.html"
+            matching = [item for item in normalized if item[1].endswith(expected_page)]
+            verified = [item for item in matching if signature.casefold() in item[2]]
+            checks[symbol] = {
+                "page": f"bpy.types.{class_name}.html",
+                "indexed": bool(matching),
+                "signature_found": bool(verified),
+                "chunk_id": verified[0][0]["id"] if verified else None,
+                "source_path": verified[0][0]["source_path"] if verified else None,
             }
-        checks = {}
-        for symbol, class_name in required.items():
-            suffix = f"bpy.types.{class_name.casefold()}.html"
-            found = any(path.endswith(suffix) for path in indexed_paths)
-            checks[symbol] = {"page": f"bpy.types.{class_name}.html", "indexed": found}
-        return {"required": len(checks), "indexed": sum(1 for item in checks.values() if item["indexed"]), "checks": checks}
+        return {
+            "required": len(checks),
+            "indexed": sum(1 for item in checks.values() if item["indexed"]),
+            "verified_signatures": sum(1 for item in checks.values() if item["signature_found"]),
+            "checks": checks,
+        }
 
     def close(self) -> None:
         """No persistent connection is held; included for a uniform lifecycle API."""
