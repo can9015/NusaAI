@@ -1,0 +1,50 @@
+﻿# Environment and secrets
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
+*.pem
+*.key
+service-account*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+
+# Build and cache
+build/
+dist/
+.cache/
+tmp/
+temp/
+logs/
+*.log
+
+# AI model weights
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.gguf
+
+# IDE
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# External Blender MCP repository
+/NusantaraAI/blender_mcp/
