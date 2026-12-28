@@ -48,3 +48,8 @@ Desktop.ini
 
 # External Blender MCP repository
 /NusantaraAI/blender_mcp/
+
+
+# Local runtime data
+runtime/
+latest_scene_facts.json
