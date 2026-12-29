@@ -8,7 +8,12 @@ from typing import Any
 import httpx
 
 from knowledge_brain import KnowledgeBase
-from live_facts import answer_deterministic_query, build_live_context_text, extract_live_facts
+from live_facts import (
+    answer_deterministic_query,
+    build_live_context_text,
+    extract_live_facts,
+    format_live_object_detail,
+)
 from project_memory import ProjectMemory
 
 from .api_registry import APISymbolRegistry
@@ -252,13 +257,30 @@ class AgentEngine:
 
     async def _object_detail_answer(self, prompt: str, facts: dict[str, Any]) -> str | None:
         q = prompt.casefold()
-        if not any(word in q for word in ("detail", "rincian", "properti", "dimensi", "ukuran", "transformasi")):
+        detail_cues = (
+            "detail", "rincian", "properti", "dimensi", "ukuran",
+            "transformasi", "posisi", "lokasi", "rotasi", "rotation",
+            "scale", "material", "modifier", "mesh", "topologi",
+            "vertex", "polygon", "collection", "koleksi", "parent",
+            "visibility", "visible", "terlihat",
+        )
+        if not any(cue in q for cue in detail_cues):
             return None
         for item in facts.get("objects", []):
             name = str(item.get("name", ""))
-            if name and name.casefold() in q:
+            if not name:
+                continue
+            pattern = r"(?<![A-Za-z0-9_])" + re.escape(name.casefold()) + r"(?![A-Za-z0-9_])"
+            if not re.search(pattern, q):
+                continue
+            try:
                 detail = await self.mcp.object_detail(name)
-                return "DETAIL OBJECT LIVE dari Blender MCP\n" + json.dumps(detail, ensure_ascii=False, indent=2)
+            except Exception as exc:
+                return (
+                    f"Detail LIVE object {name} gagal dibaca melalui Blender MCP "
+                    f"({type(exc).__name__}: {exc}). Tidak ada properti yang diasumsikan."
+                )
+            return format_live_object_detail(detail, name, prompt)
         return None
 
     async def create_plan(self, prompt: str, facts: dict[str, Any], live_context: str, knowledge_context: str) -> dict[str, Any]:
