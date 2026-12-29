@@ -214,6 +214,9 @@ class PlannerEngine:
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "stream": False,
+            # Keep Qwen3.5 in answer mode so hidden reasoning does not consume
+            # the structured JSON plan token budget.
+            "think": False,
             "format": PLAN_JSON_SCHEMA,
             "options": {"temperature": 0.1, "num_ctx": self.num_ctx, "num_predict": 2400},
             "keep_alive": "10m",
