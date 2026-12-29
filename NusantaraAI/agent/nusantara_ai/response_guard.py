@@ -34,11 +34,34 @@ PYTHON_BLOCK_RE = re.compile(
 
 
 TRAILING_LIST_MARKER_RE = re.compile(r"(?:^|\n)\s*(?:[-*]|\d+[.)])\s*$")
+TRAILING_CLAUSE_RE = re.compile(
+    r"\\b(?:yang|dan|atau|dengan|untuk|karena|seperti|menjadi|adalah|"
+    r"berupa|menggunakan|melalui|terdiri|termasuk|akan|dapat|bisa|serta|"
+    r"pada|dalam|sebagai|guna|agar|template)\\s*$",
+    re.IGNORECASE,
+)
 
 
 def is_obviously_incomplete(answer: str) -> bool:
-    """Detect a visibly unfinished final Markdown list marker."""
-    return bool(answer.strip()) and TRAILING_LIST_MARKER_RE.search(answer.rstrip()) is not None
+    """Detect clearly unfinished Markdown markers and common dangling clauses."""
+    value = answer.rstrip()
+    if not value:
+        return False
+    if TRAILING_LIST_MARKER_RE.search(value):
+        return True
+    last_line = value.splitlines()[-1].strip()
+    if not last_line:
+        return False
+    # Closed code blocks and Markdown table rows are valid structural endings.
+    if last_line.endswith("```") or last_line.endswith("|"):
+        return False
+    # A heading cannot be the final content of a completed answer.
+    if re.match(r"^#{1,6}\\s+.+$", last_line):
+        return True
+    # A normal prose/list line without terminal punctuation may be cut off.
+    if not re.search(r"[.!?…:;)]$", last_line):
+        return bool(TRAILING_CLAUSE_RE.search(last_line)) or len(last_line) < 50
+    return False
 
 
 def remove_trailing_incomplete_marker(answer: str) -> str:
