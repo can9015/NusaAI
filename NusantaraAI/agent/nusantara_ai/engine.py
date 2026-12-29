@@ -342,7 +342,7 @@ class AgentEngine:
                 if decision.intent is Intent.RESEARCH:
                     api_answer = (
                         "[BATAS RISET] Jawaban ini menggunakan katalog API lokal yang dikurasi "
-                        "dan/atau indeks dokumentasi lokal; agent belum melakukan penelusuran web langsung.\\n\\n"
+                        "dan/atau indeks dokumentasi lokal; agent belum melakukan penelusuran web langsung.\n\n"
                         + api_answer
                     )
                 self._remember_turn(prompt, api_answer)
