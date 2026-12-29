@@ -503,7 +503,7 @@ class AgentEngine:
                     retry_messages[-1] = {
                         "role": "user",
                         "content": retry_messages[-1].get("content", "")
-                        + "\\n\\nPENTING: berikan jawaban singkat tetapi lengkap dalam Bahasa Indonesia. Jangan mengembalikan respons kosong.",
+                        + "\n\nPENTING: berikan jawaban singkat tetapi lengkap dalam Bahasa Indonesia. Jangan mengembalikan respons kosong.",
                     }
                 try:
                     retry_answer = await self._ollama_chat(retry_messages)
@@ -554,11 +554,11 @@ class AgentEngine:
                     continuation_attempts += 1
                     if not continuation.strip():
                         answer += (
-                            "\\n\\n[PERINGATAN GENERASI] Model tidak mengembalikan kelanjutan. "
+                            "\n\n[PERINGATAN GENERASI] Model tidak mengembalikan kelanjutan. "
                             "Bagian sebelumnya mungkin belum lengkap."
                         )
                         break
-                    answer = partial_answer + "\\n" + continuation
+                    answer = partial_answer + "\n" + continuation
 
                 final_meta = getattr(self, "_last_chat_metadata", {})
                 final_reason = str(final_meta.get("done_reason") or "").casefold()
@@ -568,7 +568,7 @@ class AgentEngine:
                     final_hit_limit = True
                 if final_hit_limit or is_obviously_incomplete(answer):
                     answer += (
-                        "\\n\\n[PERINGATAN GENERASI] Jawaban masih mungkin terpotong setelah dua upaya melanjutkan. "
+                        "\n\n[PERINGATAN GENERASI] Jawaban masih mungkin terpotong setelah dua upaya melanjutkan. "
                         "Jangan anggap bagian ini lengkap."
                     )
 
