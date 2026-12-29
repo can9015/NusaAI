@@ -20,8 +20,10 @@ from .memory_ext import MemoryExtensions
 from .memory_recovery import audit_memory_database, build_recovery_context
 from .intent_router import (
     Intent,
+    IntentDecision,
     classify_intent,
     intent_instruction,
+    is_research_followup,
     needs_knowledge_retrieval,
     needs_live_facts,
     unsupported_modeling_assets,
@@ -96,6 +98,7 @@ class AgentEngine:
         self.connected = False
         self.read_only = self.settings.read_only_default
         self.history: list[dict[str, str]] = []
+        self.last_intent: Intent | None = None
         self._turn_lock = asyncio.Lock()
 
     async def connect(self) -> dict[str, Any]:
@@ -143,6 +146,32 @@ class AgentEngine:
         if active_graph:
             packet += "\n\n[TASK DEPENDENCY GRAPH]\n" + json.dumps(active_graph, ensure_ascii=False, indent=2)
         return packet
+
+    def _resolve_intent(self, prompt: str) -> IntentDecision:
+        decision = classify_intent(prompt)
+        if getattr(self, "last_intent", None) is Intent.RESEARCH and is_research_followup(prompt):
+            decision = IntentDecision(Intent.RESEARCH, "follow_up_to_research")
+        self.last_intent = decision.intent
+        return decision
+
+    def _contextual_query(self, prompt: str, decision: IntentDecision) -> str:
+        if decision.reason != "follow_up_to_research":
+            return prompt
+        previous_user_prompts = [
+            item.get("content", "")
+            for item in getattr(self, "history", [])
+            if item.get("role") == "user" and item.get("content")
+        ]
+        return " ".join(previous_user_prompts[-2:] + [prompt])
+
+    def _remember_turn(self, prompt: str, answer: str) -> None:
+        if not hasattr(self, "history") or self.history is None:
+            self.history = []
+        self.history.extend([
+            {"role": "user", "content": prompt},
+            {"role": "assistant", "content": answer},
+        ])
+        self.history = self.history[-8:]
 
     def _is_modeling_request(self, prompt: str) -> bool:
         decision = classify_intent(prompt)
@@ -259,7 +288,8 @@ class AgentEngine:
         if not prompt:
             return {"kind": "error", "answer": "Instruksi kosong."}
 
-        decision = classify_intent(prompt)
+        decision = self._resolve_intent(prompt)
+        contextual_query = self._contextual_query(prompt, decision)
         if decision.intent is Intent.EXECUTION:
             return {
                 "kind": "execution_blocked",
@@ -285,9 +315,9 @@ class AgentEngine:
                 )
 
             memory_context = self._memory_context()
-            if needs_knowledge_retrieval(prompt, decision.intent):
+            if needs_knowledge_retrieval(contextual_query, decision.intent):
                 knowledge_context, knowledge_hits = self.retriever.build_context(
-                    prompt, top_k=5, max_chars=6500
+                    contextual_query, top_k=5, max_chars=6500
                 )
             else:
                 knowledge_context, knowledge_hits = "", []
@@ -297,6 +327,7 @@ class AgentEngine:
                 if read_live else None
             )
             if deterministic is not None:
+                self._remember_turn(prompt, deterministic)
                 return {
                     "kind": "answer",
                     "answer": deterministic,
@@ -306,8 +337,15 @@ class AgentEngine:
                     "read_only": self.read_only,
                 }
 
-            api_answer = self.registry.answer(prompt)
+            api_answer = self.registry.answer(contextual_query)
             if api_answer is not None:
+                if decision.intent is Intent.RESEARCH:
+                    api_answer = (
+                        "[BATAS RISET] Jawaban ini menggunakan katalog API lokal yang dikurasi "
+                        "dan/atau indeks dokumentasi lokal; agent belum melakukan penelusuran web langsung.\\n\\n"
+                        + api_answer
+                    )
+                self._remember_turn(prompt, api_answer)
                 return {
                     "kind": "answer",
                     "answer": api_answer,
@@ -320,6 +358,7 @@ class AgentEngine:
             if read_live:
                 detail_answer = await self._object_detail_answer(prompt, facts)
                 if detail_answer is not None:
+                    self._remember_turn(prompt, detail_answer)
                     return {
                         "kind": "answer",
                         "answer": detail_answer,
@@ -426,11 +465,7 @@ class AgentEngine:
                     for hit in knowledge_hits
                 ]
                 answer += "\n\nReferensi Knowledge Brain lokal yang digunakan:\n- " + "\n- ".join(references)
-            self.history.extend([
-                {"role": "user", "content": prompt},
-                {"role": "assistant", "content": answer},
-            ])
-            self.history = self.history[-8:]
+            self._remember_turn(prompt, answer)
             return {
                 "kind": "answer",
                 "answer": answer,
