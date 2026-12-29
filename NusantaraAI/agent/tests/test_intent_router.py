@@ -126,6 +126,7 @@ class IntentRouterTests(unittest.TestCase):
             "Tampilkan hierarki Collection yang ada di scene Blender saat ini.",
             "Object apa saja yang berada di Collection Collection?",
             "Tampilkan dimensi, lokasi, material, dan modifier pada Cube berdasarkan data live Blender MCP.",
+            "Tampilkan lokasi Cube berdasarkan pembacaan live Blender MCP saat ini.",
             "Apakah detail Cube di atas berasal dari Blender MCP saat ini atau snapshot historis?",
         )
         for prompt in prompts:
