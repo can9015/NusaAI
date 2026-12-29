@@ -27,6 +27,14 @@ class ResponseGuardTests(unittest.TestCase):
         self.assertEqual(count, 0)
         self.assertEqual(cleaned, answer)
 
+    def test_explicit_no_code_instruction_overrides_code_keyword(self):
+        answer = "Contoh:\n```python\nprint('hello')\n```"
+        cleaned, count = strip_unrequested_python_blocks(
+            "Jelaskan konsep ini, jangan berikan kode.", answer
+        )
+        self.assertEqual(count, 1)
+        self.assertNotIn("print('hello')", cleaned)
+
     def test_no_code_answer_is_unchanged(self):
         answer = "Jawaban konseptual tanpa kode."
         cleaned, count = strip_unrequested_python_blocks("Bahas terrain.", answer)
