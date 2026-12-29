@@ -7,16 +7,19 @@ from pathlib import Path
 
 from project_memory import ProjectMemory
 from scene_facts import load_scene_facts
+from nusantara_ai.config import Settings
+from nusantara_ai.memory_recovery import audit_memory_database, initialize_memory_database
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Nusantara AI Project Memory Engine")
-    parser.add_argument("--project-id", default="default", help="ID unik untuk setiap project Blender")
+    parser.add_argument("--project-id", default=None, help="ID unik untuk setiap project Blender (default dari Settings)")
     parser.add_argument("--project-name", default=None, help="Nama tampilan project")
     parser.add_argument("--db", default=None, help="Path database SQLite opsional")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("init", help="Buat/daftarkan project memory")
+    init = sub.add_parser("init", help="Buat/daftarkan project memory secara eksplisit")
+    init.add_argument("--confirm-new", action="store_true", help="Wajib jika file database belum ada")
 
     snapshot = sub.add_parser("snapshot", help="Validasi dan simpan latest_scene_facts.json")
     snapshot.add_argument("--file", default="latest_scene_facts.json", help="Path JSON snapshot")
@@ -43,14 +46,37 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
-    memory = ProjectMemory(args.db) if args.db else ProjectMemory()
+    settings = Settings()
+    project_id = project_id or settings.project_id
+    project_name = project_name or settings.project_name
+    db_path = Path(args.db).expanduser().resolve() if args.db else settings.memory_db
 
     if args.command == "init":
-        memory.ensure_project(args.project_id, args.project_name)
-        memory.add_event(args.project_id, "project_initialized", "Project memory diinisialisasi.")
+        if not db_path.is_file():
+            if not args.confirm_new:
+                parser.error("Database belum ada. Tambahkan --confirm-new untuk membuat database baru secara eksplisit.")
+            initialize_memory_database(
+                db_path, project_id, project_name, confirmed=True,
+            )
+        else:
+            audit = audit_memory_database(db_path)
+            if not audit.get("safe_to_open"):
+                parser.error("Database yang sudah ada tidak lolos audit; tidak akan ditimpa atau dibuat ulang.")
+            memory = ProjectMemory(db_path)
+            memory.ensure_project(project_id, project_name)
+        memory = ProjectMemory(db_path)
+        memory.add_event(project_id, "project_initialized", "Project memory diinisialisasi/didaftarkan secara eksplisit.")
         print("[OK] Project memory siap.")
-        print(json.dumps(memory.status(args.project_id), ensure_ascii=False, indent=2))
+        print(json.dumps(memory.status(project_id), ensure_ascii=False, indent=2))
         return 0
+
+    audit = audit_memory_database(db_path, project_id)
+    if not audit.get("safe_to_open"):
+        parser.error(
+            "Memory database tidak ditemukan/tidak sehat/project tidak terdaftar. "
+            "Tidak ada database baru yang dibuat. Jalankan nusantara-ai memory-audit."
+        )
+    memory = ProjectMemory(db_path)
 
     if args.command == "snapshot":
         path = Path(args.file)
