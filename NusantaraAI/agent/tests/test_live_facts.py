@@ -14,7 +14,7 @@ class FakeMemory:
         return [{"status": "approved", "category": "preservation", "title": "Pertahankan fondasi", "content": "Jangan ubah fondasi."}]
 
     def list_tasks(self, project_id, statuses=None, limit=30):
-        return [{"status": "planned", "title": "Jalur akses", "description": "Tambahkan tanpa menimpa fondasi."}]
+        return [{"task_id": "task_saved_123", "status": "planned", "title": "Tambahkan jalur akses", "description": "Tambahkan tanpa menimpa fondasi."}]
 
     def get_latest_snapshot(self, project_id):
         return {"captured_at_utc": "2026-12-28T08:29:59.642381+00:00"}
@@ -87,7 +87,22 @@ class LiveFactsTests(unittest.TestCase):
         decision = answer_deterministic_query("Keputusan desain yang tersimpan dalam memori", facts, memory, "test")
         self.assertIn("Pertahankan fondasi", decision)
         task = answer_deterministic_query("Task yang masih aktif", facts, memory, "test")
-        self.assertIn("Jalur akses", task)
+        self.assertIn("jalur akses", task)
+
+        exact_task = answer_deterministic_query(
+            'Apa status task "Tambahkan jalur akses" yang tersimpan?',
+            {"objects": []}, memory, "test"
+        )
+        self.assertIn("Status: PLANNED", exact_task)
+        self.assertIn("task_saved_123", exact_task)
+        self.assertIn("bukan bukti", exact_task)
+
+    def test_scene_inventory_query_is_not_answered_without_live_facts(self):
+        answer = answer_deterministic_query(
+            "Sebutkan object yang ada di scene Blender saat ini.",
+            {"objects": []}, FakeMemory(), "test"
+        )
+        self.assertIsNone(answer)
 
 
     def test_selection_is_unknown_when_live_fields_are_missing(self):
