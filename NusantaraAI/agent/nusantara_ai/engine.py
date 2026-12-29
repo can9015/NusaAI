@@ -18,6 +18,14 @@ from .evidence import validate_answer
 from .execution import ExecutionEngine, validate_approved_plan
 from .memory_ext import MemoryExtensions
 from .memory_recovery import audit_memory_database, build_recovery_context
+from .intent_router import (
+    Intent,
+    classify_intent,
+    intent_instruction,
+    needs_knowledge_retrieval,
+    needs_live_facts,
+    unsupported_modeling_assets,
+)
 from .planner import PlannerEngine
 from .retrieval import HybridRetriever, OllamaEmbedder
 
@@ -126,35 +134,15 @@ class AgentEngine:
         return packet
 
     def _is_modeling_request(self, prompt: str) -> bool:
-        """Route only to operation types currently implemented by the executor.
-
-        Unsupported assets (houses, vegetation, terrain, Geometry Nodes, etc.)
-        are discussed/planned as text rather than misrepresented as box geometry.
-        """
-        q = prompt.casefold()
-        action_words = ("buat", "buatkan", "bangun", "tambahkan", "rancang", "modelkan", "generate", "create", "build")
-        supported_terms = ("jalan", "jalur", "road", "path", "kotak", "box", "kubus", "cube", "balok", "blokout", "blockout")
-        return any(word in q for word in action_words) and any(word in q for word in supported_terms)
+        decision = classify_intent(prompt)
+        return decision.structured_model_request and not unsupported_modeling_assets(prompt)
 
     def _unsupported_modeling_assets(self, prompt: str) -> list[str]:
-        q = prompt.casefold()
-        asset_terms = {
-            "rumah": ("rumah", "house", "perumahan"),
-            "desa/lingkungan kompleks": ("desa", "village", "environment"),
-            "bangunan detail": ("bangunan", "building", "gedung"),
-            "vegetasi": ("pohon", "pepohonan", "tree", "vegetation", "rumput", "grass", "semak"),
-            "terrain": ("terrain", "landscape", "tanah", "bukit", "gunung"),
-            "material/shader": ("material", "shader", "tekstur", "texture"),
-            "UV": ("uv mapping", "unwrap", "uv"),
-            "rigging/animasi": ("rigging", "armature", "animasi", "animation"),
-            "geometry nodes": ("geometry nodes", "node geometry"),
-        }
-        return [label for label, aliases in asset_terms.items() if any(alias in q for alias in aliases)]
+        return unsupported_modeling_assets(prompt)
 
     def _looks_like_modeling_request(self, prompt: str) -> bool:
-        q = prompt.casefold()
-        action_words = ("buat", "buatkan", "bangun", "tambahkan", "rancang", "modelkan", "generate", "create", "build")
-        return any(word in q for word in action_words) and bool(self._unsupported_modeling_assets(prompt))
+        decision = classify_intent(prompt)
+        return decision.structured_model_request and bool(unsupported_modeling_assets(prompt))
 
     async def _ollama_chat(self, messages: list[dict[str, str]]) -> str:
         if self.http is None:
@@ -259,66 +247,172 @@ class AgentEngine:
         prompt = prompt.strip()
         if not prompt:
             return {"kind": "error", "answer": "Instruksi kosong."}
-        async with self._turn_lock:
-            facts, live_context = await self._preflight()
-            memory_context = self._memory_context()
-            knowledge_context, knowledge_hits = self.retriever.build_context(prompt, top_k=5, max_chars=6500)
 
-            deterministic = answer_deterministic_query(prompt, facts, self.memory, self.settings.project_id)
+        decision = classify_intent(prompt)
+        if decision.intent is Intent.EXECUTION:
+            return {
+                "kind": "execution_blocked",
+                "intent": decision.intent.value,
+                "intent_reason": decision.reason,
+                "answer": (
+                    "Permintaan ini terdeteksi sebagai eksekusi. Chat biasa tidak menjalankan Blender. "
+                    "Tinjau plan yang sudah dibuat, lalu gunakan /readonly off dan /execute PLAN_ID. "
+                    "Anda tetap harus mengetik YA setelah seluruh isi plan ditampilkan."
+                ),
+                "read_only": self.read_only,
+            }
+
+        async with self._turn_lock:
+            read_live = needs_live_facts(prompt, decision)
+            if read_live:
+                facts, live_context = await self._preflight()
+            else:
+                facts = {"objects": []}
+                live_context = (
+                    "LIVE FACTS TIDAK DIAMBIL PADA GILIRAN INI. "
+                    "Jangan membuat klaim tentang kondisi scene Blender saat ini."
+                )
+
+            memory_context = self._memory_context()
+            if needs_knowledge_retrieval(prompt, decision.intent):
+                knowledge_context, knowledge_hits = self.retriever.build_context(
+                    prompt, top_k=5, max_chars=6500
+                )
+            else:
+                knowledge_context, knowledge_hits = "", []
+
+            deterministic = (
+                answer_deterministic_query(prompt, facts, self.memory, self.settings.project_id)
+                if read_live else None
+            )
             if deterministic is not None:
-                return {"kind": "answer", "answer": deterministic, "source": "live_facts_and_sqlite", "read_only": self.read_only}
+                return {
+                    "kind": "answer",
+                    "answer": deterministic,
+                    "source": "live_facts_and_sqlite",
+                    "intent": decision.intent.value,
+                    "intent_reason": decision.reason,
+                    "read_only": self.read_only,
+                }
 
             api_answer = self.registry.answer(prompt)
             if api_answer is not None:
-                return {"kind": "answer", "answer": api_answer, "source": "verified_api_registry", "read_only": self.read_only}
-
-            detail_answer = await self._object_detail_answer(prompt, facts)
-            if detail_answer is not None:
-                return {"kind": "answer", "answer": detail_answer, "source": "live_blender_detail", "read_only": self.read_only}
-
-            if self._looks_like_modeling_request(prompt):
-                unsupported = self._unsupported_modeling_assets(prompt)
                 return {
-                    "kind": "capability_limit",
-                    "source": "execution_capability_registry",
-                    "unsupported_assets": unsupported,
-                    "answer": (
-                        "Sebagian/seluruh aset yang diminta belum didukung oleh generator dan verifier yang tersedia: "
-                        + ", ".join(unsupported) + ".\n"
-                        "Rilis ini hanya dapat mengeksekusi box/blockout dan road strip sederhana. "
-                        "Saya tidak akan mengubah rumah, pohon, terrain, material, UV, animasi, atau Geometry Nodes "
-                        "menjadi kotak/jalur seolah-olah hasilnya sesuai. Scene tetap tidak berubah. "
-                        "Pisahkan permintaan menjadi operasi yang sudah didukung bila ingin membuat rencana terbatas."
-                    ),
+                    "kind": "answer",
+                    "answer": api_answer,
+                    "source": "verified_api_registry",
+                    "intent": decision.intent.value,
+                    "intent_reason": decision.reason,
                     "read_only": self.read_only,
                 }
-            if self._is_modeling_request(prompt):
+
+            if read_live:
+                detail_answer = await self._object_detail_answer(prompt, facts)
+                if detail_answer is not None:
+                    return {
+                        "kind": "answer",
+                        "answer": detail_answer,
+                        "source": "live_blender_detail",
+                        "intent": decision.intent.value,
+                        "intent_reason": decision.reason,
+                        "read_only": self.read_only,
+                    }
+
+            if decision.structured_model_request:
+                unsupported = unsupported_modeling_assets(prompt)
+                if unsupported:
+                    return {
+                        "kind": "capability_limit",
+                        "source": "execution_capability_registry",
+                        "unsupported_assets": unsupported,
+                        "intent": decision.intent.value,
+                        "intent_reason": decision.reason,
+                        "answer": (
+                            "Permintaan pembuatan mencakup aset yang belum didukung oleh generator dan verifier: "
+                            + ", ".join(unsupported) + ".\n"
+                            "Operasi terkontrol yang tersedia saat ini hanya box/blockout dan road strip sederhana. "
+                            "Saya tidak akan mengganti rumah, bangunan, vegetasi, terrain, material, UV, animasi, "
+                            "atau Geometry Nodes dengan geometri lain lalu menyebutnya sesuai. "
+                            "Scene tidak diubah. Kita dapat membahas atau merencanakan aset tersebut secara konseptual."
+                        ),
+                        "read_only": self.read_only,
+                    }
+
                 plan = await self.create_plan(prompt, facts, live_context, knowledge_context)
                 return {
                     "kind": "plan",
-                    "answer": "Rencana berhasil disusun. Scene belum diubah. Periksa setiap operation sebelum memberikan persetujuan eksekusi.",
+                    "answer": (
+                        "Rencana operasi berhasil disusun. Scene belum diubah. "
+                        "Periksa operation, dimensi, lokasi, asumsi, dan verifikasi sebelum menyetujui eksekusi."
+                    ),
                     "plan": plan,
+                    "intent": decision.intent.value,
+                    "intent_reason": decision.reason,
                     "read_only": self.read_only,
                 }
 
-            evidence_note = knowledge_context or "Tidak ada referensi lokal yang cocok. Jangan mengarang signature atau perilaku API yang tidak terverifikasi."
-            system = SYSTEM_PROMPT + "\n\nLIVE BLENDER FACTS:\n" + live_context + "\n\nPROJECT MEMORY:\n" + memory_context + "\n\nKNOWLEDGE EVIDENCE:\n" + evidence_note
+            if decision.intent is Intent.RESEARCH and not knowledge_hits:
+                evidence_note = (
+                    "Knowledge Brain lokal tidak menemukan referensi yang cocok. "
+                    "Konektor pencarian web langsung belum tersedia pada versi ini. "
+                    "Jangan mengaku telah membuka web atau memverifikasi sumber online."
+                )
+            else:
+                evidence_note = knowledge_context or (
+                    "Tidak ada referensi lokal yang cocok. Jangan mengarang signature, "
+                    "parameter, atau perilaku API yang tidak terverifikasi."
+                )
+
+            mode_instruction = intent_instruction(decision.intent)
+            system = (
+                SYSTEM_PROMPT
+                + "\n\nCURRENT INTENT: " + decision.intent.value
+                + "\n" + mode_instruction
+                + "\n\nLIVE BLENDER FACTS:\n" + live_context
+                + "\n\nPROJECT MEMORY:\n" + memory_context
+                + "\n\nKNOWLEDGE EVIDENCE:\n" + evidence_note
+            )
             messages = [{"role": "system", "content": system}]
             messages.extend(self.history[-6:])
             messages.append({"role": "user", "content": prompt})
             answer = await self._ollama_chat(messages)
             report = validate_answer(answer)
             if not report.safe:
-                blocked = "\n\n[VALIDATOR] Contoh kode ditahan karena tidak lolos pemeriksaan awal:\n- " + "\n- ".join(report.errors)
-                answer = re.sub(r"```(?:python|py)\s*\n.*?```", "[blok kode dihapus oleh Evidence Validator]", answer, flags=re.IGNORECASE | re.DOTALL) + blocked
+                blocked = (
+                    "\n\n[VALIDATOR] Contoh kode ditahan karena tidak lolos pemeriksaan awal:\n- "
+                    + "\n- ".join(report.errors)
+                )
+                answer = re.sub(
+                    r"```(?:python|py)\s*\n.*?```",
+                    "[blok kode dihapus oleh Evidence Validator]",
+                    answer,
+                    flags=re.IGNORECASE | re.DOTALL,
+                ) + blocked
             elif report.checked_code_blocks:
-                answer += "\n\n[Evidence Validator] Blok kode lolos pemeriksaan AST awal. Ini bukan sandbox dan belum diuji di Blender."
+                answer += (
+                    "\n\n[Evidence Validator] Blok kode lolos pemeriksaan AST awal. "
+                    "Ini bukan sandbox dan belum diuji di Blender."
+                )
             if knowledge_hits:
-                references = [f"[KB:{hit['id']}] {hit.get('source_title')} — {hit.get('source_path')}" for hit in knowledge_hits]
-                answer += "\n\nReferensi lokal yang digunakan:\n- " + "\n- ".join(references)
-            self.history.extend([{"role": "user", "content": prompt}, {"role": "assistant", "content": answer}])
+                references = [
+                    f"[KB:{hit['id']}] {hit.get('source_title')} — {hit.get('source_path')}"
+                    for hit in knowledge_hits
+                ]
+                answer += "\n\nReferensi Knowledge Brain lokal yang digunakan:\n- " + "\n- ".join(references)
+            self.history.extend([
+                {"role": "user", "content": prompt},
+                {"role": "assistant", "content": answer},
+            ])
             self.history = self.history[-8:]
-            return {"kind": "answer", "answer": answer, "source": "qwen_with_live_knowledge_context", "evidence_validation": report.to_dict(), "read_only": self.read_only}
+            return {
+                "kind": "answer",
+                "answer": answer,
+                "source": "qwen_with_intent_and_evidence_context",
+                "intent": decision.intent.value,
+                "intent_reason": decision.reason,
+                "evidence_validation": report.to_dict(),
+                "read_only": self.read_only,
+            }
 
     async def approve_and_execute(self, plan_id: str, *, confirmed: bool) -> dict[str, Any]:
         if self.read_only:
