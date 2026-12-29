@@ -29,6 +29,7 @@ from .intent_router import (
 )
 from .planner import PlannerEngine
 from .retrieval import HybridRetriever, OllamaEmbedder
+from .response_guard import strip_unrequested_python_blocks
 
 
 SYSTEM_PROMPT = """Kamu adalah Nusantara AI, asisten modeling 3D lokal untuk Blender.
@@ -388,29 +389,7 @@ class AgentEngine:
             messages.append({"role": "user", "content": prompt})
             answer = await self._ollama_chat(messages)
 
-            # Do not emit executable-looking Python unless the user explicitly
-            # asks for code. AST validity alone cannot establish Blender API
-            # validity or the runtime type of an object passed to an API.
-            code_request_cues = (
-                "contoh kode", "tuliskan kode", "buat kode", "kode python",
-                "script python", "skrip python", "contoh script", "contoh skrip",
-                "implementasi python", "implementasikan dengan python", "bpy code",
-            )
-            has_python_blocks = bool(re.search(
-                r"\`\`\`(?:python|py)\s*\n.*?\`\`\`",
-                answer,
-                flags=re.IGNORECASE | re.DOTALL,
-            ))
-            removed_unrequested_code = (
-                has_python_blocks and not has_any_phrase(prompt, code_request_cues)
-            )
-            if removed_unrequested_code:
-                answer = re.sub(
-                    r"\`\`\`(?:python|py)\s*\n.*?\`\`\`",
-                    "[Contoh Python dihilangkan: pengguna belum meminta kode; API dan tipe data perlu diverifikasi sebelum diberikan.]",
-                    answer,
-                    flags=re.IGNORECASE | re.DOTALL,
-                )
+            answer, removed_unrequested_code = strip_unrequested_python_blocks(prompt, answer)
 
             if decision.intent is Intent.RESEARCH:
                 research_note = (
