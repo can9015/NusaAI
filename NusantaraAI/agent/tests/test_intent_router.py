@@ -51,6 +51,18 @@ class IntentRouterTests(unittest.TestCase):
         self.assertTrue(needs_knowledge_retrieval("Apa itu bpy mesh vertices?", Intent.DISCUSSION))
         self.assertFalse(needs_knowledge_retrieval("Apa pendapatmu tentang alur cerita game?", Intent.DISCUSSION))
 
+    def test_village_architecture_terms_do_not_trigger_irrelevant_api_retrieval(self):
+        prompt = "Jelaskan pembagian area, modular assets, collection, terrain, jalan, dan bangunan desa."
+        self.assertFalse(needs_knowledge_retrieval(prompt, Intent.DISCUSSION))
+
+    def test_exact_collection_api_symbols_trigger_knowledge_retrieval(self):
+        self.assertTrue(
+            needs_knowledge_retrieval(
+                "Bandingkan Collection.children.link dan CollectionObjects.link.",
+                Intent.RESEARCH,
+            )
+        )
+
     def test_broad_analysis_and_planning_do_not_pull_random_api_pages(self):
         self.assertFalse(
             needs_knowledge_retrieval(
