@@ -150,7 +150,7 @@ def _local_citation(knowledge: Any, symbol: str) -> str | None:
 
 def _format_entry(symbol: str, knowledge: Any = None) -> str:
     item = API_ENTRIES[symbol]
-    lines = [f"### {symbol}", f"Signature resmi Blender 5.3: `{item['signature']}`", item["summary"], "Parameter:"]
+    lines = [f"### {symbol}", f"Signature pada katalog API terkurasi Blender 5.3: `{item['signature']}`", item["summary"], "Parameter:"]
     for name, type_name, description in item["parameters"]:
         lines.append(f"- `{name}` ({type_name}): {description}")
     lines.append(f"Keterangan hasil: {item['result']}")
