@@ -23,6 +23,12 @@ class IntentRouterTests(unittest.TestCase):
     def test_execution_has_its_own_intent(self):
         self.assertEqual(classify_intent("Jalankan plan plan_123").intent, Intent.EXECUTION)
 
+    def test_explaining_execution_does_not_request_execution(self):
+        self.assertEqual(
+            classify_intent("Jelaskan bagaimana cara eksekusi plan secara aman.").intent,
+            Intent.DISCUSSION,
+        )
+
     def test_research_and_analysis_have_distinct_routes(self):
         self.assertEqual(classify_intent("Telusuri dokumentasi resmi Blender").intent, Intent.RESEARCH)
         self.assertEqual(classify_intent("Audit struktur collection scene").intent, Intent.ANALYSIS)
