@@ -322,10 +322,6 @@ def _format_collection_hierarchy(facts: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _normalize_task_match(value: str) -> str:
-    return " ".join(re.findall(r"[^\\W_]+", str(value).casefold(), flags=re.UNICODE))
-
-
 def _format_collection_members(user_text: str, facts: dict[str, Any]) -> str | None:
     query = " " + _normalize_task_match(user_text) + " "
     matches = [
@@ -444,6 +440,66 @@ def _format_source_distinction(facts: dict[str, Any], memory: Any, project_id: s
 
 def _normalize_task_match(value: str) -> str:
     return " ".join(re.findall(r"[^\W_]+", str(value).casefold(), flags=re.UNICODE))
+
+
+def format_live_object_detail(detail: dict[str, Any], object_name: str, user_text: str = "") -> str:
+    """Display only properties returned by the read-only Blender MCP detail tool."""
+    if not isinstance(detail, dict):
+        return f"Detail object {object_name} tidak tersedia dalam bentuk data yang dapat dibaca."
+    nested = detail.get("object")
+    if isinstance(nested, dict):
+        detail = {**detail, **nested}
+    if not detail.get("name"):
+        detail = {**detail, "name": object_name}
+
+    q = user_text.casefold()
+    requested: set[str] = set()
+    if any(term in q for term in ("dimensi", "ukuran", "posisi", "lokasi", "rotasi", "rotation", "scale", "transformasi")):
+        requested.update(("location", "rotation", "scale", "dimensions"))
+    if "material" in q:
+        requested.add("materials")
+    if "modifier" in q:
+        requested.add("modifiers")
+    if "collection" in q or "koleksi" in q or "parent" in q:
+        requested.update(("collections", "parent"))
+    if any(term in q for term in ("mesh", "topologi", "vertex", "polygon")):
+        requested.update(("mesh", "data_name"))
+    if any(term in q for term in ("visibility", "visible", "terlihat")):
+        requested.add("visibility")
+
+    fields = [
+        ("name", "Nama"),
+        ("type", "Tipe"),
+        ("data_name", "Data datablock"),
+        ("parent", "Parent"),
+        ("location", "Location (nilai dari MCP)"),
+        ("rotation", "Rotation (nilai dari MCP)"),
+        ("scale", "Scale"),
+        ("dimensions", "Dimensions (nilai dari MCP)"),
+        ("collections", "Collection"),
+        ("materials", "Material"),
+        ("mesh", "Statistik mesh"),
+        ("modifiers", "Modifier"),
+        ("constraints", "Constraint"),
+        ("visibility", "Visibility"),
+    ]
+    selected = [
+        (key, label) for key, label in fields
+        if key in detail and (not requested or key in requested or key in {"name", "type"})
+    ]
+    lines = [f"DETAIL OBJECT LIVE dari Blender MCP: {object_name}"]
+    if selected:
+        for key, label in selected:
+            value = detail[key]
+            rendered = json.dumps(value, ensure_ascii=False, default=str) if isinstance(value, (dict, list)) else str(value)
+            lines.append(f"- {label}: {rendered}")
+    else:
+        lines.append("Tool detail tidak mengembalikan properti yang dapat ditampilkan untuk pertanyaan ini.")
+    missing = [label for key, label in fields if requested and key in requested and key not in detail]
+    if missing:
+        lines.append("Properti yang diminta tetapi tidak dilaporkan MCP: " + ", ".join(missing) + ".")
+    lines.append("Catatan: hanya nilai yang dikembalikan tool live yang ditampilkan; tidak ada properti yang diperkirakan.")
+    return "\\n".join(lines)
 
 
 def _format_saved_task_lookup(user_text: str, memory: Any, project_id: str) -> str:
