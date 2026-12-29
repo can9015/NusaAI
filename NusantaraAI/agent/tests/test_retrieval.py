@@ -112,7 +112,7 @@ class RetrievalTests(unittest.TestCase):
                 encoding="utf-8",
             )
             (docs / "import_scene.md").write_text(
-                "# Import Scene Operators\n\nBlender glTF importer options for reading a GLB into Blender.",
+                "# Import Scene Operators\n\nBlender glTF import scene operator imports GLB and glTF files into Blender.",
                 encoding="utf-8",
             )
             (docs / "genindex-all.html").write_text(
@@ -138,7 +138,7 @@ class RetrievalTests(unittest.TestCase):
             docs = root / "docs"
             docs.mkdir()
             (docs / "import_scene.md").write_text(
-                "# Import Scene Operators\n\nBlender glTF importer options for reading a GLB into Blender.",
+                "# Import Scene Operators\n\nBlender glTF import scene operator imports GLB and glTF files into Blender.",
                 encoding="utf-8",
             )
             kb = KnowledgeBase(root / "kb.sqlite3")
