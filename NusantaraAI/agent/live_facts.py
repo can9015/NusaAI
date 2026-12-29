@@ -322,26 +322,52 @@ def _format_collection_hierarchy(facts: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def _format_collection_members(user_text: str, facts: dict[str, Any]) -> str | None:
+def _format_collection_members(user_text: str, facts: dict[str, Any]) -> str:
     query = " " + _normalize_task_match(user_text) + " "
+    entries = _flatten_collection_tree(facts.get("collections", []))
+    if not entries:
+        reported_count = facts.get("datablock_counts", {}).get("collections")
+        count_note = (
+            f" MCP hanya melaporkan {reported_count} datablock Collection."
+            if isinstance(reported_count, int) else ""
+        )
+        return (
+            "Hierarki dan keanggotaan Collection tidak tersedia pada payload live Blender MCP."
+            + count_note
+            + " Jumlah datablock tidak membuktikan nama, parent-child, atau anggota Collection; "
+            "Collection tidak boleh dianggap kosong."
+        )
+
+    if re.search(r"\\b(?:NAMA_COLLECTION|NAMA\\s+COLLECTION|<COLLECTION_NAME>)\\b", user_text, flags=re.IGNORECASE):
+        available = ", ".join(str(item.get("name")) for item in entries if item.get("name"))
+        return (
+            "NAMA_COLLECTION masih merupakan placeholder, bukan nama Collection yang bisa dicari. "
+            "Nama Collection yang dilaporkan live: " + (available or "tidak tersedia") + "."
+        )
+
     matches = [
-        item for item in _flatten_collection_tree(facts.get("collections", []))
+        item for item in entries
         if item.get("name")
         and _normalize_task_match(str(item["name"])) != "collection"
         and f" {_normalize_task_match(str(item['name']))} " in query
     ]
     if not matches:
-        # A generic Collection name can still be queried when no more specific
-        # name appears in the prompt.
-        matches = [
-            item for item in _flatten_collection_tree(facts.get("collections", []))
-            if item.get("name")
-            and f" {_normalize_task_match(str(item['name']))} " in query
+        # Permit the literal generic name only when the live hierarchy actually
+        # contains a Collection named exactly 'Collection'.
+        generic = [
+            item for item in entries
+            if item.get("name") and str(item["name"]).casefold() == "collection"
+            and re.search(r"\\bcollection\\b", user_text, flags=re.IGNORECASE)
         ]
+        matches = generic
     if not matches:
-        return None
-    # Prefer the most specific full name when a query contains both the
-    # generic word "Collection" and an actual name such as "AI_QWEN_TEST".
+        available = ", ".join(str(item.get("name")) for item in entries if item.get("name"))
+        return (
+            "Tidak ada nama Collection yang cocok dengan permintaan pada hierarki live. "
+            "Collection yang dilaporkan: " + (available or "tidak tersedia") + "."
+        )
+    # Prefer the most specific full name when a prompt contains both the word
+    # Collection and a named Collection such as AI_QWEN_TEST.
     item = max(
         matches,
         key=lambda value: (
