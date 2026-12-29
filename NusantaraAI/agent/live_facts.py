@@ -307,6 +307,65 @@ def _format_source_distinction(facts: dict[str, Any], memory: Any, project_id: s
     ])
 
 
+def _normalize_task_match(value: str) -> str:
+    return " ".join(re.findall(r"[^\W_]+", str(value).casefold(), flags=re.UNICODE))
+
+
+def _format_saved_task_lookup(user_text: str, memory: Any, project_id: str) -> str:
+    """Return saved task state from SQLite, preferring an exact title mentioned by the user."""
+    tasks = memory.list_tasks(project_id, statuses=None, limit=100)
+    query = " " + _normalize_task_match(user_text) + " "
+    for item in tasks:
+        title = str(item.get("title") or "").strip()
+        normalized_title = _normalize_task_match(title)
+        if normalized_title and f" {normalized_title} " in query:
+            lines = [
+                "STATUS TASK TERSIMPAN (sumber: SQLite Memory Brain)",
+                f"- Judul: {title}",
+                f"- Status: {str(item.get('status') or 'unknown').upper()}",
+            ]
+            for field, label in (
+                ("task_id", "Task ID"),
+                ("description", "Deskripsi"),
+                ("result", "Hasil"),
+                ("created_at", "Dibuat"),
+                ("updated_at", "Diperbarui"),
+            ):
+                value = item.get(field)
+                if value not in (None, ""):
+                    lines.append(f"- {label}: {value}")
+            evidence = item.get("evidence_json")
+            if evidence:
+                try:
+                    decoded = json.loads(evidence) if isinstance(evidence, str) else evidence
+                except (TypeError, json.JSONDecodeError):
+                    decoded = None
+                if decoded:
+                    lines.append(f"- Evidence tersimpan: {json.dumps(decoded, ensure_ascii=False)}")
+            lines.append("Catatan: status task berasal dari memori proyek; ini bukan bukti bahwa perubahan sudah dibuat di Blender.")
+            return "\n".join(lines)
+
+    if not tasks:
+        return "Tidak ada task yang tersimpan di SQLite Memory Brain untuk project ini."
+
+    active_only = any(word in user_text.casefold() for word in ("aktif", "belum selesai", "planned", "in_progress", "blocked"))
+    selected = [
+        item for item in tasks
+        if not active_only or item.get("status") in {"planned", "in_progress", "blocked"}
+    ]
+    if not selected:
+        return "Tidak ada task aktif (planned, in_progress, blocked) di SQLite Memory Brain."
+    heading = "Task aktif yang tersimpan di SQLite:" if active_only else "Daftar task tersimpan di SQLite:"
+    lines = [heading]
+    for index, item in enumerate(selected, 1):
+        lines.append(
+            f"{index}. [{str(item.get('status') or 'unknown').upper()}] "
+            f"{item.get('title', '(tanpa judul)')}: {item.get('description', '')}"
+        )
+    lines.append("Status task bukan bukti bahwa object atau perubahan tersebut sudah ada di Blender.")
+    return "\n".join(lines)
+
+
 def answer_deterministic_query(
     user_text: str,
     live_facts: dict[str, Any],
@@ -316,6 +375,23 @@ def answer_deterministic_query(
     """Answer narrow fact/memory queries from data; return None for creative tasks."""
     text = re.sub(r"\s+", " ", user_text.casefold()).strip()
     if not text:
+        return None
+
+    # Check memory queries before looking for modeling verbs in a saved task title.
+    words = set(re.findall(r"[^\W_]+", text, flags=re.UNICODE))
+    task_lookup_cues = (
+        "status", "tersimpan", "aktif", "belum selesai", "planned",
+        "in progress", "blocked", "riwayat", "detail", "rincian",
+        "daftar", "judul", "lihat",
+    )
+    if ({"task", "tugas"} & words) and any(cue in text for cue in task_lookup_cues):
+        return _format_saved_task_lookup(user_text, memory, project_id)
+
+    if ("keputusan" in text and any(word in text for word in ("desain", "memori", "tersimpan", "approved"))) or "decision" in text:
+        return _format_decisions(memory, project_id)
+
+    # Never fabricate an empty/current scene report when no live MCP payload was read.
+    if not live_facts.get("available"):
         return None
 
     if "audit" in text and ("scene" in text or "blender" in text):
