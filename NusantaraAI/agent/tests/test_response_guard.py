@@ -40,12 +40,12 @@ class ResponseGuardTests(unittest.TestCase):
         self.assertNotIn("print('hello')", cleaned)
 
     def test_dangling_markdown_bullet_is_detected_and_removed_before_continuation(self):
-        answer = "## Struktur koleksi\\n*"
+        answer = "## Struktur koleksi\n*"
         self.assertTrue(is_obviously_incomplete(answer))
         self.assertEqual(remove_trailing_incomplete_marker(answer), "## Struktur koleksi")
 
     def test_completed_markdown_bullet_is_not_flagged(self):
-        answer = "## Struktur koleksi\\n* Koleksi utama berisi subkoleksi."
+        answer = "## Struktur koleksi\n* Koleksi utama berisi subkoleksi."
         self.assertFalse(is_obviously_incomplete(answer))
 
     def test_no_code_answer_is_unchanged(self):
