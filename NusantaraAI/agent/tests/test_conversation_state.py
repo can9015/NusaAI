@@ -41,6 +41,18 @@ class ConversationStateTests(unittest.TestCase):
             store.append_exchange("Jelaskan konsep material Blender.", "Material mengatur tampilan surface.")
             self.assertEqual(store.build_requirements_context(), "")
 
+    def test_non_requirement_prefix_filter_handles_questions_and_commands(self):
+        with tempfile.TemporaryDirectory() as temp:
+            store = ConversationStateStore(Path(temp) / "state.sqlite3", "p1", "thread1")
+            for prompt in (
+                "Jelaskan konsep material Blender.",
+                "Tolong jelaskan mengapa material digunakan.",
+                "Tampilkan daftar object dan lokasi scene.",
+                "Diskusi umum Blender nomor 1 tentang mesh dan material.",
+            ):
+                store.append_exchange(prompt, "Jawaban konseptual.")
+            self.assertEqual(store.build_requirements_context(), "")
+
     def test_material_instruction_is_saved_as_requirement(self):
         with tempfile.TemporaryDirectory() as temp:
             store = ConversationStateStore(Path(temp) / "state.sqlite3", "p1", "thread1")

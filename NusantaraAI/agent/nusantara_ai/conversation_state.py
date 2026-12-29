@@ -18,9 +18,9 @@ _STOPWORDS = {
     "dalam", "agar", "jadi", "lebih", "sudah", "belum", "dapat", "harus",
 }
 _NON_REQUIREMENT_PREFIX = re.compile(
-    r"^(?:(?:tolong|mohon|coba)\\s+)*(?:apa|apakah|mengapa|kenapa|bagaimana|"
+    r"^(?:(?:tolong|mohon|coba)\s+)*(?:apa|apakah|mengapa|kenapa|bagaimana|"
     r"jelaskan|terangkan|uraikan|diskusi(?:kan)?|bahas|tampilkan|tunjukkan|"
-    r"perlihatkan|cari|temukan|identifikasi|audit|periksa|cek|baca|laporkan)\\b",
+    r"perlihatkan|cari|temukan|identifikasi|audit|periksa|cek|baca|laporkan)\b",
     re.IGNORECASE,
 )
 _REQUIREMENT_CUES = re.compile(
