@@ -98,6 +98,28 @@ def remove_trailing_incomplete_marker(answer: str) -> str:
     return TRAILING_LIST_MARKER_RE.sub("", answer.rstrip()).rstrip()
 
 
+COLLECTION_LINK_PSEUDONYMS = (
+    (
+        re.compile(r"\bCollection\s*Objects\s*\.\s*link\s*\(\s*\)", re.IGNORECASE),
+        "`collection.objects.link(object)`",
+    ),
+    (
+        re.compile(r"\bCollection\s*\.\s*children\s*\.\s*link\s*\(\s*\)", re.IGNORECASE),
+        "`collection.children.link(child_collection)`",
+    ),
+)
+
+
+def normalize_known_api_pseudonyms(answer: str) -> tuple[str, int]:
+    """Correct only the two known malformed Collection link labels."""
+    cleaned = answer
+    replaced = 0
+    for pattern, canonical in COLLECTION_LINK_PSEUDONYMS:
+        cleaned, count = pattern.subn(canonical, cleaned)
+        replaced += count
+    return cleaned, replaced
+
+
 def strip_unrequested_python_blocks(prompt: str, answer: str) -> tuple[str, int]:
     """Remove Python examples unless the user explicitly asked for code.
 
