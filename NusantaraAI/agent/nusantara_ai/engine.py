@@ -312,7 +312,7 @@ class AgentEngine:
         prompt = prompt.strip()
         if not prompt:
             return {"kind": "error", "answer": "Instruksi kosong."}
-        if re.fullmatch(r"(?:uv\\s+run\\s+)?nusantara-ai\\s+run", prompt, flags=re.IGNORECASE):
+        if re.fullmatch(r"(?:uv\s+run\s+)?nusantara-ai\s+run", prompt, flags=re.IGNORECASE):
             return {
                 "kind": "command_hint",
                 "answer": (
