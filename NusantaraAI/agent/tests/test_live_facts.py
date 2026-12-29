@@ -220,6 +220,16 @@ class LiveFactsTests(unittest.TestCase):
         self.assertIn("SNAPSHOT JSON / SNAPSHOT SQLITE", answer)
         self.assertIn("Object yang terdeteksi sekarang: 3", answer)
 
+    def test_detail_source_question_is_handled_before_object_detail_matching(self):
+        facts = extract_live_facts(self.payloads)
+        answer = answer_deterministic_query(
+            "Apakah detail Cube di atas berasal dari Blender MCP saat ini atau snapshot historis?",
+            facts, FakeMemory(), "test"
+        )
+        self.assertIn("FAKTA LIVE BLENDER", answer)
+        self.assertIn("SNAPSHOT JSON / SNAPSHOT SQLITE", answer)
+        self.assertNotIn("DETAIL OBJECT LIVE", answer)
+
     def test_unmatched_query_routes_to_qwen(self):
         facts = extract_live_facts(self.payloads)
         self.assertIsNone(answer_deterministic_query("Buatkan rancangan jalan melengkung", facts, FakeMemory(), "test"))
