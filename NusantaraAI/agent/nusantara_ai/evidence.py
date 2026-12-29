@@ -64,6 +64,54 @@ def _has_required_call_arguments(node: ast.Call, required: set[str], allowed: se
     return True, None
 
 
+def _infer_static_blender_type(node: ast.AST, known: dict[str, str]) -> str | None:
+    if isinstance(node, ast.Name):
+        return known.get(node.id)
+    if isinstance(node, ast.Attribute):
+        if _attribute_path(node) in {"bpy.context.scene.collection", "bpy.context.collection"}:
+            return "Collection"
+        return None
+    if isinstance(node, ast.Call):
+        path = _attribute_path(node.func)
+        if path.endswith("collections.new") or path.endswith("collections.get"):
+            return "Collection"
+        if path.endswith("objects.new") or path.endswith("objects.get"):
+            return "Object"
+        if path.endswith("meshes.new") or path.endswith("meshes.get"):
+            return "Mesh"
+        if path.endswith("materials.new") or path.endswith("materials.get"):
+            return "Material"
+    return None
+
+
+def _infer_module_assignment_types(tree: ast.Module) -> dict[str, str]:
+    """Infer only obvious top-level Blender datablock constructors and aliases."""
+    known: dict[str, str] = {}
+    for _ in range(3):
+        changed = False
+        for statement in tree.body:
+            if isinstance(statement, ast.Assign):
+                targets = statement.targets
+                value = statement.value
+            elif isinstance(statement, ast.AnnAssign):
+                targets = [statement.target]
+                value = statement.value
+            else:
+                continue
+            if value is None:
+                continue
+            inferred = _infer_static_blender_type(value, known)
+            if inferred is None:
+                continue
+            for target in targets:
+                if isinstance(target, ast.Name) and known.get(target.id) != inferred:
+                    known[target.id] = inferred
+                    changed = True
+        if not changed:
+            break
+    return known
+
+
 def validate_python_code(code: str) -> ValidationReport:
     report = ValidationReport(safe=True, checked_code_blocks=1)
     if not code.strip():
@@ -80,6 +128,8 @@ def validate_python_code(code: str) -> ValidationReport:
         report.safe = False
         report.errors.append(f"Sintaks Python tidak valid: {exc}")
         return report
+
+    inferred_types = _infer_module_assignment_types(tree)
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -108,6 +158,38 @@ def validate_python_code(code: str) -> ValidationReport:
                 ok, message = _has_required_call_arguments(node, {"object"}, {"object"})
                 if not ok:
                     report.errors.append("CollectionObjects.link: " + str(message))
+                elif node.args:
+                    argument_type = _infer_static_blender_type(node.args[0], inferred_types)
+                    if argument_type is not None and argument_type != "Object":
+                        report.errors.append(
+                            "CollectionObjects.link mengharapkan Object, tetapi argumen diketahui bertipe "
+                            + argument_type + ". Gunakan collection.objects.link(object), bukan Collection atau Mesh."
+                        )
+                receiver = node.func.value if isinstance(node.func, ast.Attribute) else None
+                owner = receiver.value if isinstance(receiver, ast.Attribute) and receiver.attr == "objects" else None
+                owner_type = _infer_static_blender_type(owner, inferred_types) if owner is not None else None
+                if owner_type is not None and owner_type != "Collection":
+                    report.errors.append(
+                        "Pemilik .objects.link diketahui bertipe " + owner_type + "; API ini harus dipanggil pada Collection."
+                    )
+            if path.endswith("children.link"):
+                ok, message = _has_required_call_arguments(node, {"child"}, {"child"})
+                if not ok:
+                    report.errors.append("CollectionChildren.link: " + str(message))
+                elif node.args:
+                    argument_type = _infer_static_blender_type(node.args[0], inferred_types)
+                    if argument_type is not None and argument_type != "Collection":
+                        report.errors.append(
+                            "CollectionChildren.link mengharapkan Collection, tetapi argumen diketahui bertipe "
+                            + argument_type + ". Gunakan parent_collection.children.link(child_collection)."
+                        )
+                receiver = node.func.value if isinstance(node.func, ast.Attribute) else None
+                owner = receiver.value if isinstance(receiver, ast.Attribute) and receiver.attr == "children" else None
+                owner_type = _infer_static_blender_type(owner, inferred_types) if owner is not None else None
+                if owner_type is not None and owner_type != "Collection":
+                    report.errors.append(
+                        "Pemilik .children.link diketahui bertipe " + owner_type + "; API ini harus dipanggil pada Collection."
+                    )
             if path.endswith("meshes.new"):
                 ok, message = _has_required_call_arguments(node, {"name"}, {"name"})
                 if not ok:
