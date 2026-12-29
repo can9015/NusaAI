@@ -88,6 +88,41 @@ class EngineRoutingTests(unittest.TestCase):
         decision = classify_intent("Analisis kelebihan dan kekurangan mesh modular.")
         self.assertEqual(decision.intent, Intent.ANALYSIS)
 
+    def test_previous_live_object_detail_provenance_is_reported_from_session_history(self):
+        engine = AgentEngine.__new__(AgentEngine)
+        engine.history = [
+            {"role": "user", "content": "Tampilkan dimensi Cube."},
+            {
+                "role": "assistant",
+                "content": (
+                    "DETAIL OBJECT LIVE dari Blender MCP: Cube\\n"
+                    "- Dimensions (nilai dari MCP): [2.0, 2.0, 2.0]"
+                ),
+            },
+        ]
+
+        answer = engine._previous_live_detail_provenance_answer(
+            "Apakah detail Cube di atas berasal dari Blender MCP saat ini atau snapshot historis?"
+        )
+
+        self.assertIsNotNone(answer)
+        self.assertIn("Blender MCP", answer)
+        self.assertIn("get_object_detail_summary", answer)
+        self.assertIn("tidak diambil dari snapshot historis", answer)
+
+    def test_provenance_question_without_previous_live_detail_does_not_claim_source(self):
+        engine = AgentEngine.__new__(AgentEngine)
+        engine.history = [
+            {"role": "user", "content": "Jelaskan konsep Collection."},
+            {"role": "assistant", "content": "Collection mengelompokkan object."},
+        ]
+
+        answer = engine._previous_live_detail_provenance_answer(
+            "Apakah detail Cube di atas berasal dari Blender MCP atau snapshot historis?"
+        )
+
+        self.assertIsNone(answer)
+
     def test_generic_planning_is_not_an_execution_plan(self):
         decision = classify_intent("Susun rencana tahapan modeling lingkungan desa.")
         self.assertEqual(decision.intent, Intent.PLANNING)
