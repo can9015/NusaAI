@@ -40,6 +40,46 @@ class RetrievalTests(unittest.TestCase):
             self.assertIn("Blender 5.3 Manual", context)
             self.assertIn("road.md", context)
 
+    def test_weak_single_word_match_is_filtered_for_multi_concept_query(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            docs = root / "docs"
+            docs.mkdir()
+            (docs / "asset_library.md").write_text(
+                "# Asset Library\n\nThis page describes a collection asset browser only.",
+                encoding="utf-8",
+            )
+            (docs / "terrain_layout.md").write_text(
+                "# Terrain Layout\n\nVillage terrain layout and road collection relationships.",
+                encoding="utf-8",
+            )
+            kb = KnowledgeBase(root / "kb.sqlite3")
+            kb.index_path(docs, version="Blender 5.3 Manual")
+            hits = HybridRetriever(kb).search("terrain village layout collection", top_k=5)
+            paths = [hit["source_path"] for hit in hits]
+            self.assertIn("terrain_layout.md", paths)
+            self.assertNotIn("asset_library.md", paths)
+
+    def test_broad_conceptual_query_does_not_retrieve_unrelated_api_pages(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            docs = root / "docs"
+            docs.mkdir()
+            (docs / "asset_library.md").write_text(
+                "# AssetLibrary\n\nAsset library reference and asset browser operations.",
+                encoding="utf-8",
+            )
+            (docs / "file_handler.md").write_text(
+                "# FileHandler\n\nFile handler API for importing resources.",
+                encoding="utf-8",
+            )
+            kb = KnowledgeBase(root / "kb.sqlite3")
+            kb.index_path(docs, version="Blender 5.3 API")
+            hits = HybridRetriever(kb).search(
+                "analisis pendekatan pembangunan desa 3D modular assets", top_k=5
+            )
+            self.assertEqual(hits, [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
