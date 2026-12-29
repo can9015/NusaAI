@@ -91,6 +91,12 @@ LIVE_FACT_CUES = (
     "collection object", "collection objek", "material object", "material objek",
     "file blend saat ini", "apakah file tersimpan", "nama file blender",
     "transformasi object", "transformasi objek",
+    "object yang ada", "objek yang ada", "sebutkan object", "sebutkan objek",
+    "daftar object", "daftar objek", "object di scene", "objek di scene",
+    "isi scene", "tipe masing-masing object", "tipe masing masing object",
+    "jenis masing-masing object", "jenis masing masing object",
+    "jumlah keseluruhan object", "jumlah keseluruhan objek",
+    "hasil pembacaan blender mcp", "mcp bukan snapshot",
 )
 LIVE_FACT_TERMS = (
     "dimensi", "ukuran", "posisi", "transformasi", "collection",
@@ -106,7 +112,23 @@ def unsupported_modeling_assets(prompt: str) -> list[str]:
     ]
 
 
+def is_task_memory_query(prompt: str) -> bool:
+    """Recognize questions about saved tasks so task titles are not treated as modeling commands."""
+    if not has_any_phrase(prompt, ("task", "tugas")):
+        return False
+    lookup_cues = (
+        "status", "tersimpan", "aktif", "belum selesai", "planned",
+        "in progress", "blocked", "riwayat", "detail", "rincian",
+        "daftar", "judul", "lihat",
+    )
+    return has_any_phrase(prompt, lookup_cues)
+
+
 def is_structured_modeling_request(prompt: str) -> bool:
+    # A saved-task lookup may quote an imperative task title (e.g. "Tambahkan
+    # jalur akses"). The title is data being queried, not a new modeling order.
+    if is_task_memory_query(prompt):
+        return False
     return (
         has_any_phrase(prompt, MODELING_ACTIONS)
         and (
@@ -130,6 +152,11 @@ def classify_intent(prompt: str) -> IntentDecision:
     # "Jelaskan cara eksekusi plan" is discussion, not permission to execute.
     if has_any_phrase(prompt, DISCUSSION_CUES):
         return IntentDecision(Intent.DISCUSSION, "explicit_explanation_or_discussion")
+
+    # Task status/title references are memory lookups, never instructions to
+    # create the model described by the saved task title.
+    if is_task_memory_query(prompt):
+        return IntentDecision(Intent.DISCUSSION, "saved_task_lookup")
 
     if has_any_phrase(prompt, ANALYSIS_CUES):
         return IntentDecision(Intent.ANALYSIS, "explicit_analysis_language")
