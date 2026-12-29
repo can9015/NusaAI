@@ -338,7 +338,7 @@ def _format_collection_members(user_text: str, facts: dict[str, Any]) -> str:
             "Collection tidak boleh dianggap kosong."
         )
 
-    if re.search(r"\\b(?:NAMA_COLLECTION|NAMA\\s+COLLECTION|<COLLECTION_NAME>)\\b", user_text, flags=re.IGNORECASE):
+    if re.search(r"\b(?:NAMA_COLLECTION|NAMA\s+COLLECTION|<COLLECTION_NAME>)\b", user_text, flags=re.IGNORECASE):
         available = ", ".join(str(item.get("name")) for item in entries if item.get("name"))
         return (
             "NAMA_COLLECTION masih merupakan placeholder, bukan nama Collection yang bisa dicari. "
@@ -357,7 +357,7 @@ def _format_collection_members(user_text: str, facts: dict[str, Any]) -> str:
         generic = [
             item for item in entries
             if item.get("name") and str(item["name"]).casefold() == "collection"
-            and re.search(r"\\bcollection\\b", user_text, flags=re.IGNORECASE)
+            and re.search(r"\bcollection\b", user_text, flags=re.IGNORECASE)
         ]
         matches = generic
     if not matches:
