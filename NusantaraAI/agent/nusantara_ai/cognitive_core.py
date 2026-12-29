@@ -7,6 +7,7 @@ from typing import Any
 from .conversation_state import ConversationStateStore
 from .intent_router import Intent, classify_intent, needs_live_facts, unsupported_modeling_assets
 from .planner import PlanValidationError, validate_plan
+from .execution import build_action_script
 
 
 SUPPORTED_OPERATIONS = {
@@ -179,6 +180,30 @@ def run_cognitive_evaluation() -> dict[str, Any]:
         "capability:unsupported_house_not_silently_planned",
         "rumah" in unsupported,
         f"unsupported={unsupported}",
+    ))
+
+    # Every capability advertised by the plan critic must have a fixed, AST-validated action template.
+    template_cases = [
+        {
+            "op": "create_box", "name": "AI_Evaluation_Box",
+            "args": {"dimensions": [2, 2, 2], "location": [0, 0, 0], "collection": "NUSANTARA_AI_GENERATED"},
+        },
+        {
+            "op": "create_road_strip", "name": "AI_Evaluation_Road",
+            "args": {"points": [[0, 0, 0], [5, 0, 0]], "width": 3, "thickness": 0.15, "collection": "NUSANTARA_AI_GENERATED"},
+        },
+    ]
+    template_results = []
+    for operation in template_cases:
+        try:
+            action_script = build_action_script(operation)
+            template_results.append(bool(action_script.strip()))
+        except Exception:
+            template_results.append(False)
+    checks.append(_check(
+        "modeling:advertised_templates_pass_ast_guard",
+        all(template_results) and len(template_results) == len(SUPPORTED_OPERATIONS),
+        f"template_results={template_results}",
     ))
 
     raw_plan = {

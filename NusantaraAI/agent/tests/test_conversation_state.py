@@ -64,6 +64,23 @@ class ConversationStateTests(unittest.TestCase):
             self.assertEqual(reopened.conversation_id, active_id)
             self.assertEqual(reopened.build_requirements_context(), "")
 
+    def test_relevant_requirement_survives_long_conversation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            store = ConversationStateStore(Path(temp) / "long.sqlite3", "p1", "thread1")
+            store.append_exchange(
+                "Rumah kepala desa berukuran 10 x 12 meter. Jangan ubah ukuran rumah.",
+                "Spesifikasi dicatat.",
+            )
+            for index in range(35):
+                store.append_exchange(
+                    f"Diskusi umum Blender nomor {index} tentang mesh dan material.",
+                    "Penjelasan konseptual yang tidak mengubah spesifikasi.",
+                )
+            messages = store.build_messages("ubah atap rumah kepala desa tadi")
+            requirements = store.build_requirements_context()
+            self.assertTrue(any("Rumah kepala desa" in item["content"] for item in messages))
+            self.assertIn("Jangan ubah ukuran rumah.", requirements)
+
     def test_context_obeys_message_and_character_budgets(self):
         with tempfile.TemporaryDirectory() as temp:
             store = ConversationStateStore(Path(temp) / "state.sqlite3", "p1", "thread1")

@@ -95,6 +95,16 @@ AKURASI DAN EVIDENCE:
 - Jawab hanya dalam Bahasa Indonesia, kecuali pengguna meminta bahasa lain. Istilah teknis Inggris boleh digunakan, tetapi jangan menyisipkan karakter atau frasa bahasa lain yang tidak diminta.
 - Jangan menyebut API "terverifikasi" hanya karena ada halaman dengan nama serupa. Pastikan sumber dan konteksnya tepat.
 
+COGNITIVE REASONING CONTRACT:
+- Pahami tujuan akhir pengguna, ruang lingkup, batasan, dan perubahan terakhir sebelum menjawab atau membuat plan.
+- Pisahkan data LIVE BLENDER FACTS, KNOWLEDGE EVIDENCE, PROJECT MEMORY, kutipan percakapan, asumsi, dan rekomendasi. Jangan mencampur sumber-sumber itu.
+- Untuk pekerjaan kompleks, uraikan hasil yang diminta menjadi komponen, urutan dependency, parameter, kriteria penerimaan, serta verifikasi.
+- Jangan mengisi nilai penting yang hilang dengan tebakan. Gunakan asumsi hanya bila aman, nyatakan sebagai asumsi, dan minta satu klarifikasi ketika kekurangan data menghalangi plan yang benar.
+- Ikuti batas capability yang diberikan sistem. Jangan mengganti aset yang belum didukung dengan primitive lalu mengklaim hasilnya setara.
+- Sebelum memberikan jawaban akhir, periksa konsistensi instruksi terbaru, batasan lama yang masih berlaku, fakta, satuan, dependency, dan bukti.
+- Berikan ringkasan alasan, asumsi, keputusan, dan langkah verifikasi yang dapat diperiksa. Jangan menampilkan chain-of-thought internal.
+- Rencana, kode, atau jawaban terdahulu bukan bukti bahwa Blender telah berubah. Hanya hasil Verification Engine setelah membaca ulang MCP yang dapat menyatakan eksekusi terverifikasi.
+
 KEAMANAN:
 - Jangan pernah menghapus, memindahkan, atau mengubah object lama tanpa persetujuan eksplisit.
 - Planner hanya mengeluarkan rencana JSON dengan operation yang diizinkan. Jangan menulis kode untuk dieksekusi.
@@ -590,7 +600,22 @@ class AgentEngine:
                     "Rencana operasi berhasil disusun dan lolos Reasoning Critic. Scene belum diubah. "
                     "Periksa operation, dimensi, lokasi, asumsi, serta kriteria verifikasi sebelum menyetujui eksekusi."
                 )
-                self._remember_turn(prompt, answer)
+                # Retain the structured proposal for follow-up chat; label it as unexecuted.
+                plan_context = {
+                    "state": "PLANNED_NOT_EXECUTED",
+                    "plan_id": plan.get("plan_id"),
+                    "title": plan.get("title"),
+                    "summary": plan.get("summary"),
+                    "assumptions": plan.get("assumptions", []),
+                    "operations": plan.get("operations", []),
+                    "verification": plan.get("verification", []),
+                    "critic_report": plan.get("critic_report", {}),
+                }
+                self._remember_turn(
+                    prompt,
+                    answer + "\\n\\n[STRUCTURED PLAN CONTEXT — NOT EXECUTED]\\n"
+                    + json.dumps(plan_context, ensure_ascii=False, sort_keys=True),
+                )
                 return {
                     "kind": "plan",
                     "answer": answer,
