@@ -102,8 +102,52 @@ class BlenderMCP:
             payloads[name] = await self.call(name, {})
         return payloads
 
+    def _object_detail_arguments(self, object_name: str) -> dict[str, Any]:
+        """Build tool arguments from the schema advertised by Blender MCP."""
+        tool = self.tools.get("get_object_detail_summary")
+        if tool is None:
+            raise KeyError("Tool Blender MCP tidak tersedia: get_object_detail_summary")
+
+        if isinstance(tool, dict):
+            schema = tool.get("inputSchema") or tool.get("input_schema") or {}
+        else:
+            schema = getattr(tool, "inputSchema", None)
+            if not isinstance(schema, dict):
+                schema = getattr(tool, "input_schema", None)
+        if not isinstance(schema, dict):
+            raise RuntimeError(
+                "Skema input get_object_detail_summary tidak tersedia; "
+                "argumen tidak akan ditebak."
+            )
+
+        properties = schema.get("properties", {})
+        required = schema.get("required", [])
+        if not isinstance(properties, dict) or not isinstance(required, list):
+            raise RuntimeError("Skema input get_object_detail_summary tidak valid.")
+
+        # Prefer the exact advertised property. 'name' is used by the current
+        # MCP tool; 'object_name' remains supported only for older schemas.
+        for candidate in ("name", "object_name"):
+            if candidate in properties:
+                return {candidate: object_name}
+
+        required_string_fields = [
+            key for key in required
+            if key in properties
+            and isinstance(properties[key], dict)
+            and properties[key].get("type") == "string"
+        ]
+        if len(required_string_fields) == 1:
+            return {required_string_fields[0]: object_name}
+
+        raise RuntimeError(
+            "Skema get_object_detail_summary tidak memiliki parameter nama object "
+            "yang dapat diidentifikasi dengan aman."
+        )
+
     async def object_detail(self, name: str) -> dict[str, Any]:
-        return await self.call("get_object_detail_summary", {"object_name": name})
+        arguments = self._object_detail_arguments(name)
+        return await self.call("get_object_detail_summary", arguments)
 
     def tool_available(self, name: str) -> bool:
         return name in self.tools
