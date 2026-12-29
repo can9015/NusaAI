@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any, Iterable
@@ -10,6 +11,33 @@ import httpx
 
 from api_reference_catalog import API_ENTRIES
 from knowledge_brain import KnowledgeBase
+
+
+_QUERY_GENERIC_TERMS = {
+    "apa", "bagaimana", "mengapa", "kenapa", "tolong", "jelaskan",
+    "analisis", "analisa", "rencana", "planning", "pembangunan",
+    "pendekatan", "tahapan", "tahap", "secara", "dengan", "untuk",
+    "dari", "pada", "dalam", "yang", "dan", "atau", "saya", "kita",
+    "blender", "python", "api", "bpy", "3d", "model", "modeling",
+    "game", "nusantara", "asset", "assets", "modular",
+}
+
+
+def _query_concepts(query: str) -> set[str]:
+    return {
+        token
+        for token in re.findall(r"[a-z0-9_]+", query.casefold())
+        if len(token) >= 3 and token not in _QUERY_GENERIC_TERMS
+    }
+
+
+def _relevance_overlap(query_concepts: set[str], item: dict[str, Any]) -> set[str]:
+    searchable = " ".join(
+        str(item.get(key, ""))
+        for key in ("source_title", "heading", "content")
+    ).casefold()
+    source_terms = set(re.findall(r"[a-z0-9_]+", searchable))
+    return query_concepts & source_terms
 
 
 def _cosine(left: list[float], right: list[float]) -> float:
@@ -144,10 +172,30 @@ class HybridRetriever:
                 merged[chunk_id] = item
         results = list(merged.values())
         results.sort(key=lambda item: item.get("hybrid_score", 0.0), reverse=True)
+
+        # BM25 uses OR across terms; on a large Blender corpus, a single
+        # incidental word (for example "3D" or "collection") can otherwise
+        # surface unrelated pages. Keep only sources matching at least two
+        # specific concepts for multi-concept questions. Exact curated API
+        # symbol pages bypass this lexical relevance gate.
+        concepts = _query_concepts(query)
+        relevant: list[dict[str, Any]] = []
+        for item in results:
+            if item.get("match_kind") == "official_api_class_page":
+                relevant.append(item)
+                continue
+            overlap = _relevance_overlap(concepts, item) if concepts else set()
+            minimum_overlap = min(2, len(concepts))
+            if concepts and len(overlap) < minimum_overlap:
+                continue
+            clone = dict(item)
+            clone["query_concepts_matched"] = sorted(overlap)
+            relevant.append(clone)
+
         # Keep only one result per source page to avoid repetitive chunks.
         distinct: list[dict[str, Any]] = []
         seen: set[str] = set()
-        for item in results:
+        for item in relevant:
             key = str(item.get("source_path", "")).casefold()
             if key in seen:
                 continue
