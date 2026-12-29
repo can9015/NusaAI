@@ -16,6 +16,7 @@ from .retrieval import HybridRetriever, OllamaEmbedder
 from .memory_recovery import (
     audit_memory_database,
     import_historical_snapshot,
+    initialize_memory_database,
     import_recovery_manifest,
     preview_recovery_manifest,
     preview_snapshot,
@@ -90,6 +91,18 @@ def cmd_memory_audit(settings: Settings) -> int:
     report = audit_memory_database(settings.memory_db, settings.project_id)
     _print(report)
     return 0 if report.get("safe_to_open") else 2
+
+
+def cmd_memory_init(args: argparse.Namespace, settings: Settings) -> int:
+    if not args.confirm_new:
+        print("Tidak ada perubahan. Jalankan dengan --confirm-new hanya untuk membuat database baru yang memang belum ada.")
+        _print(audit_memory_database(settings.memory_db, settings.project_id))
+        return 0
+    report = initialize_memory_database(
+        settings.memory_db, settings.project_id, settings.project_name, confirmed=True,
+    )
+    _print(report)
+    return 0
 
 
 def cmd_memory_import_snapshot(args: argparse.Namespace, settings: Settings) -> int:
@@ -225,6 +238,8 @@ def main(argv: list[str] | None = None) -> int:
     search.add_argument("--top-k", type=int, default=6)
     sub.add_parser("doctor", help="Periksa kesehatan Knowledge Brain")
     sub.add_parser("memory-audit", help="Audit database Memory Brain tanpa membuat/mengubah database")
+    memory_init = sub.add_parser("memory-init", help="Buat database baru hanya jika path target belum ada")
+    memory_init.add_argument("--confirm-new", action="store_true", help="Konfirmasi membuat database baru tanpa menimpa file")
     memory_snapshot = sub.add_parser("memory-import-snapshot", help="Import snapshot scene historis dengan provenance")
     memory_snapshot.add_argument("--path", required=True, help="Path file JSON snapshot")
     memory_snapshot.add_argument("--source-ref", required=True, help="Asal snapshot, misalnya commit Git dan path")
@@ -252,6 +267,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_doctor(settings)
     if args.command == "memory-audit":
         return cmd_memory_audit(settings)
+    if args.command == "memory-init":
+        return cmd_memory_init(args, settings)
     if args.command == "memory-import-snapshot":
         return cmd_memory_import_snapshot(args, settings)
     if args.command == "memory-import-manifest":
