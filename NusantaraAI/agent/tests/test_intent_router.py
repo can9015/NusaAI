@@ -121,6 +121,26 @@ class IntentRouterTests(unittest.TestCase):
         self.assertTrue(needs_live_facts("Tampilkan modifier pada Cube."))
         self.assertFalse(needs_live_facts("Jelaskan konsep material pada object 3D."))
 
+    def test_explicit_live_scene_inspections_use_analysis_intent(self):
+        prompts = (
+            "Tampilkan hierarki Collection yang ada di scene Blender saat ini.",
+            "Object apa saja yang berada di Collection Collection?",
+            "Tampilkan dimensi, lokasi, material, dan modifier pada Cube berdasarkan data live Blender MCP.",
+            "Apakah detail Cube di atas berasal dari Blender MCP saat ini atau snapshot historis?",
+        )
+        for prompt in prompts:
+            with self.subTest(prompt=prompt):
+                decision = classify_intent(prompt)
+                self.assertEqual(decision.intent, Intent.ANALYSIS)
+                self.assertEqual(decision.reason, "live_scene_inspection")
+                self.assertTrue(needs_live_facts(prompt, decision))
+
+    def test_conceptual_collection_and_material_questions_stay_discussion(self):
+        prompt = "Jelaskan konsep Collection dan material di Blender."
+        decision = classify_intent(prompt)
+        self.assertEqual(decision.intent, Intent.DISCUSSION)
+        self.assertFalse(needs_live_facts(prompt, decision))
+
     def test_saved_task_title_is_not_misclassified_as_a_modeling_command(self):
         prompt = 'Apa status task "Tambahkan jalur akses" yang tersimpan?'
         decision = classify_intent(prompt)
