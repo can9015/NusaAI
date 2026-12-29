@@ -12,7 +12,46 @@ from knowledge_brain import KnowledgeBase
 from .config import Settings
 from .docs_sync import sync_official_docs
 from .engine import AgentEngine
+from .cognitive_core import run_cognitive_evaluation
 from .retrieval import HybridRetriever, OllamaEmbedder
+from .memory_recovery import (
+    audit_memory_database,
+    import_historical_snapshot,
+    initialize_memory_database,
+    import_recovery_manifest,
+    preview_recovery_manifest,
+    preview_snapshot,
+)
+
+
+def read_multiline_prompt(input_fn=input, output_fn=print) -> str:
+    """Read one prompt using explicit delimiters or a trailing backslash."""
+    first = input_fn("\nKamu> ")
+    if first.strip().startswith("/"):
+        return first.strip()
+
+    if first.strip() == '"""':
+        output_fn('Mode multiline aktif. Akhiri dengan satu baris berisi tiga tanda kutip: """')
+        lines: list[str] = []
+        while True:
+            line = input_fn("... ")
+            if line.strip() == '"""':
+                return "\n".join(lines).strip()
+            lines.append(line)
+
+    first_line = first.rstrip()
+    if first_line.endswith("\\"):
+        lines = [first_line[:-1].rstrip()]
+        while True:
+            line = input_fn("... ")
+            clean_line = line.rstrip()
+            if clean_line.endswith("\\"):
+                lines.append(clean_line[:-1].rstrip())
+                continue
+            lines.append(line)
+            return "\n".join(lines).strip()
+
+    return first.strip()
 
 
 def _print(value: Any) -> None:
@@ -79,6 +118,65 @@ def cmd_doctor(settings: Settings) -> int:
         kb.close()
 
 
+def cmd_memory_audit(settings: Settings) -> int:
+    report = audit_memory_database(settings.memory_db, settings.project_id)
+    _print(report)
+    return 0 if report.get("safe_to_open") else 2
+
+
+def cmd_cognitive_audit() -> int:
+    report = run_cognitive_evaluation()
+    _print(report)
+    return 0 if report.get("offline_suite_passed") else 2
+
+
+def cmd_memory_init(args: argparse.Namespace, settings: Settings) -> int:
+    if not args.confirm_new:
+        print("Tidak ada perubahan. Jalankan dengan --confirm-new hanya untuk membuat database baru yang memang belum ada.")
+        _print(audit_memory_database(settings.memory_db, settings.project_id))
+        return 0
+    report = initialize_memory_database(
+        settings.memory_db, settings.project_id, settings.project_name, confirmed=True,
+    )
+    _print(report)
+    return 0
+
+
+def cmd_memory_import_snapshot(args: argparse.Namespace, settings: Settings) -> int:
+    report = audit_memory_database(settings.memory_db, settings.project_id)
+    if not report.get("safe_to_open"):
+        _print({"status": "blocked", "reason": "Database tidak lolos audit read-only.", "audit": report})
+        return 2
+    preview = preview_snapshot(args.path)
+    _print({"mode": "commit" if args.confirm else "dry_run", "project_id": settings.project_id, "source_ref": args.source_ref, "preview": preview})
+    if not args.confirm:
+        print("DRY RUN: tidak ada database yang diubah. Tambahkan --confirm setelah memeriksa sumber dan preview.")
+        return 0
+    result = import_historical_snapshot(
+        settings.memory_db, settings.project_id, args.path,
+        source_ref=args.source_ref, confirmed=True,
+    )
+    _print(result)
+    return 0
+
+
+def cmd_memory_import_manifest(args: argparse.Namespace, settings: Settings) -> int:
+    report = audit_memory_database(settings.memory_db, settings.project_id)
+    if not report.get("safe_to_open"):
+        _print({"status": "blocked", "reason": "Database tidak lolos audit read-only.", "audit": report})
+        return 2
+    preview = preview_recovery_manifest(args.path, settings.project_id)
+    _print({"mode": "commit" if args.confirm else "dry_run", "preview": preview})
+    if not args.confirm:
+        print("DRY RUN: tidak ada database yang diubah. Periksa status dan isi manifest sebelum menambahkan --confirm.")
+        return 0
+    result = import_recovery_manifest(
+        settings.memory_db, settings.project_id, args.path, confirmed=True,
+    )
+    _print(result)
+    return 0
+
+
 async def run_interactive(settings: Settings) -> int:
     engine = AgentEngine(settings)
     try:
@@ -87,25 +185,36 @@ async def run_interactive(settings: Settings) -> int:
         print("NUSANTARA AI — FULL LOCAL ENGINE")
         print(f"Model: {settings.model} | Project: {settings.project_id}")
         print(f"Blender MCP tools: {len(status['mcp_tools'])} | READ-ONLY: {engine.read_only}")
-        print("Perintah: /status /memory /readonly on|off /execute PLAN_ID /reject PLAN_ID /knowledge /exit")
+        print("Perintah: /help /status /memory /newchat /readonly on|off /execute PLAN_ID /reject PLAN_ID /knowledge /exit")
+        print("Cognitive Core: persistent conversation + plan critic; audit: uv run nusantara-ai cognitive-audit")
+        print('Multiline: ketik """ pada baris sendiri, tulis prompt, lalu tutup dengan """; atau gunakan \\ di akhir baris.')
         print("Scope modeling awal: box/blockout dan road strip. Aset kompleks belum dieksekusi otomatis.")
         print("=" * 76)
         while True:
             try:
-                text = input("\nKamu> ").strip()
+                text = read_multiline_prompt()
             except (EOFError, KeyboardInterrupt):
-                break
+                print("\n[INPUT] Prompt dibatalkan.")
+                continue
             if not text:
                 continue
             lower = text.casefold()
             if lower in {"/exit", "/quit", "/keluar"}:
                 break
+            if lower in {"/help", "/bantuan"}:
+                print("Perintah: /status, /memory, /newchat, /knowledge, /readonly on|off, /execute PLAN_ID, /reject PLAN_ID, /exit")
+                print('Multiline: ketik """ pada baris sendiri, tulis prompt pada baris berikutnya, lalu tutup dengan """ .')
+                continue
             if lower == "/status":
                 _print(engine.status())
                 continue
             if lower == "/memory":
                 print(engine.memory.build_context_packet(settings.project_id, max_chars=9000))
                 _print(engine.memory_ext.get_task_graph(settings.project_id))
+                continue
+            if lower == "/newchat":
+                conversation_id = engine.start_new_conversation()
+                print(f"[CONVERSATION] Thread baru aktif: {conversation_id}. Riwayat thread lama tetap tersimpan.")
                 continue
             if lower == "/readonly on":
                 engine.set_read_only(True)
@@ -150,6 +259,9 @@ async def run_interactive(settings: Settings) -> int:
 
             try:
                 result = await engine.chat(text)
+                if result.get("intent"):
+                    reason = result.get("intent_reason", "classified")
+                    print(f"\n[INTENT] {result['intent']} | {reason}")
                 if result["kind"] == "plan":
                     print("\nNusantara AI:\n" + result["answer"])
                     _print(result["plan"])
@@ -176,6 +288,17 @@ def main(argv: list[str] | None = None) -> int:
     search.add_argument("query", nargs="+")
     search.add_argument("--top-k", type=int, default=6)
     sub.add_parser("doctor", help="Periksa kesehatan Knowledge Brain")
+    sub.add_parser("cognitive-audit", help="Evaluasi deterministik Cognitive Core v1 tanpa Blender/Ollama")
+    sub.add_parser("memory-audit", help="Audit database Memory Brain tanpa membuat/mengubah database")
+    memory_init = sub.add_parser("memory-init", help="Buat database baru hanya jika path target belum ada")
+    memory_init.add_argument("--confirm-new", action="store_true", help="Konfirmasi membuat database baru tanpa menimpa file")
+    memory_snapshot = sub.add_parser("memory-import-snapshot", help="Import snapshot scene historis dengan provenance")
+    memory_snapshot.add_argument("--path", required=True, help="Path file JSON snapshot")
+    memory_snapshot.add_argument("--source-ref", required=True, help="Asal snapshot, misalnya commit Git dan path")
+    memory_snapshot.add_argument("--confirm", action="store_true", help="Backup database lalu import; tanpa flag hanya dry-run")
+    memory_manifest = sub.add_parser("memory-import-manifest", help="Pulihkan decision/task dari manifest terverifikasi")
+    memory_manifest.add_argument("--path", required=True, help="Path manifest JSON")
+    memory_manifest.add_argument("--confirm", action="store_true", help="Backup database lalu import; tanpa flag hanya dry-run")
     embeddings = sub.add_parser("embeddings", help="Bangun indeks semantic opsional melalui Ollama")
     embeddings.add_argument("--limit", type=int, default=0)
     embeddings.add_argument("--batch-size", type=int, default=24)
@@ -194,6 +317,16 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_search(argparse.Namespace(query=" ".join(args.query), top_k=args.top_k), settings)
     if args.command == "doctor":
         return cmd_doctor(settings)
+    if args.command == "cognitive-audit":
+        return cmd_cognitive_audit()
+    if args.command == "memory-audit":
+        return cmd_memory_audit(settings)
+    if args.command == "memory-init":
+        return cmd_memory_init(args, settings)
+    if args.command == "memory-import-snapshot":
+        return cmd_memory_import_snapshot(args, settings)
+    if args.command == "memory-import-manifest":
+        return cmd_memory_import_manifest(args, settings)
     if args.command == "embeddings":
         if not settings.embedding_model:
             print("Set NUSA_EMBED_MODEL terlebih dahulu, misalnya model embedding yang sudah di-pull di Ollama.", file=sys.stderr)

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any, Iterable
@@ -10,6 +11,97 @@ import httpx
 
 from api_reference_catalog import API_ENTRIES
 from knowledge_brain import KnowledgeBase
+
+
+_QUERY_GENERIC_TERMS = {
+    "apa", "bagaimana", "mengapa", "kenapa", "tolong", "jelaskan",
+    "analisis", "analisa", "rencana", "planning", "pembangunan",
+    "pendekatan", "tahapan", "tahap", "secara", "dengan", "untuk",
+    "dari", "pada", "dalam", "yang", "dan", "atau", "saya", "kita",
+    "blender", "python", "api", "bpy", "3d", "model", "modeling",
+    "game", "nusantara", "asset", "assets", "modular",
+}
+
+
+def _query_concepts(query: str) -> set[str]:
+    return {
+        token
+        for token in re.findall(r"[a-z0-9_]+", query.casefold())
+        if len(token) >= 3 and token not in _QUERY_GENERIC_TERMS
+    }
+
+
+def _relevance_overlap(query_concepts: set[str], item: dict[str, Any]) -> set[str]:
+    searchable = " ".join(
+        str(item.get(key, ""))
+        for key in ("source_title", "heading", "content")
+    ).casefold()
+    source_terms = set(re.findall(r"[a-z0-9_]+", searchable))
+    return query_concepts & source_terms
+
+
+
+def _metadata_overlap(query_concepts: set[str], item: dict[str, Any]) -> set[str]:
+    """Return query concepts present in the page identity, not only incidental body text."""
+    path = str(item.get("source_path", "")).replace("\\", "/")
+    page_identity = " ".join(
+        (
+            str(item.get("source_title", "")),
+            str(item.get("heading", "")),
+            Path(path).name,
+        )
+    ).casefold()
+    return query_concepts & set(re.findall(r"[a-z0-9_]+", page_identity))
+
+
+def _is_generic_index_source(item: dict[str, Any]) -> bool:
+    """Exclude site-wide indexes that repeat terms from many unrelated API pages."""
+    path = str(item.get("source_path", "")).replace("\\", "/").casefold()
+    name = path.rsplit("/", 1)[-1]
+    title = str(item.get("source_title", "")).strip().casefold()
+    return (
+        name.startswith("genindex")
+        or name in {"search.html", "searchindex.js", "searchindex.json"}
+        or (name in {"index.html", "index.htm"} and title in {"index", "general index", "api index"})
+    )
+
+
+
+def _is_wrong_context_source(item: dict[str, Any], query: str) -> bool:
+    """Reject pages that match incidental terms but describe the wrong Blender workflow."""
+    path = str(item.get("source_path", "")).replace("\\", "/").casefold()
+    title = str(item.get("source_title", "")).casefold()
+    identity = path + " " + title
+    lowered = query.casefold()
+
+    asks_fluid = bool(re.search(
+        r"\b(?:fluid|smoke|gas simulation|liquid simulation|fluid domain)\b", lowered
+    ))
+    is_fluid_settings = "fluiddomainsettings" in identity or "fluid_domain" in identity
+    if is_fluid_settings and not asks_fluid:
+        return True
+
+    is_blender_gltf_importer = (
+        "bpy.ops.import_scene" in identity
+        or "import_scene.gltf" in identity
+        or "import scene operators" in title
+    )
+    asks_import_into_blender = bool(
+        re.search(
+            r"\b(?:import|impor|masukkan|buka)\b.{0,45}\b(?:ke|into|di)\s+blender\b",
+            lowered,
+        )
+        or "blender gltf importer" in lowered
+    )
+    asks_gltf_export = bool(
+        re.search(r"\b(?:export|ekspor)\b", lowered)
+        and re.search(r"\b(?:glb|gltf)\b", lowered)
+    )
+    # A Blender importer reference is irrelevant when the user is exporting
+    # a GLB and discussing its use in another runtime or application.
+    if is_blender_gltf_importer and asks_gltf_export and not asks_import_into_blender:
+        return True
+    return False
 
 
 def _cosine(left: list[float], right: list[float]) -> float:
@@ -126,7 +218,8 @@ class HybridRetriever:
     def search(self, query: str, *, top_k: int = 6) -> list[dict[str, Any]]:
         if not query.strip():
             return []
-        exact_and_fts = self.knowledge.search(query, top_k=max(top_k, top_k * 2), version=self.version)
+        # Retrieve a wider candidate pool; strict page-identity filtering happens below.
+        exact_and_fts = self.knowledge.search(query, top_k=min(12, max(top_k * 4, top_k)), version=self.version)
         semantic = self._semantic_hits(query, top_k) if self.embedder else []
         merged: dict[int, dict[str, Any]] = {}
         for rank, item in enumerate(exact_and_fts):
@@ -144,10 +237,41 @@ class HybridRetriever:
                 merged[chunk_id] = item
         results = list(merged.values())
         results.sort(key=lambda item: item.get("hybrid_score", 0.0), reverse=True)
+
+        # BM25 uses OR across terms; on a large Blender corpus, a single
+        # incidental word (for example "3D" or "collection") can otherwise
+        # surface unrelated pages. Keep only sources matching at least two
+        # specific concepts for multi-concept questions. Exact curated API
+        # symbol pages bypass this lexical relevance gate.
+        concepts = _query_concepts(query)
+        relevant: list[dict[str, Any]] = []
+        for item in results:
+            if _is_wrong_context_source(item, query):
+                continue
+            if item.get("match_kind") == "official_api_class_page":
+                relevant.append(item)
+                continue
+            if _is_generic_index_source(item):
+                continue
+            # A page must match the subject in its title/heading/path as well as
+            # in its body. This prevents broad class pages from matching merely
+            # because they mention common words like mesh or material.
+            if not concepts:
+                continue
+            metadata_overlap = _metadata_overlap(concepts, item)
+            overlap = _relevance_overlap(concepts, item)
+            minimum_overlap = min(2, len(concepts))
+            if not metadata_overlap or len(overlap) < minimum_overlap:
+                continue
+            clone = dict(item)
+            clone["query_concepts_matched"] = sorted(overlap)
+            clone["query_metadata_matched"] = sorted(metadata_overlap)
+            relevant.append(clone)
+
         # Keep only one result per source page to avoid repetitive chunks.
         distinct: list[dict[str, Any]] = []
         seen: set[str] = set()
-        for item in results:
+        for item in relevant:
             key = str(item.get("source_path", "")).casefold()
             if key in seen:
                 continue

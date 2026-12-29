@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><title>NusantaraAI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;display:flex;height:100vh;font:15px/1.65 "Segoe UI Variable","Segoe UI",sans-serif;color:#222;background:#fff;overflow:hidden}
+button,select,textarea,input{font:inherit;color:inherit}
+button{background:none;border:0;border-radius:8px;padding:5px 9px;cursor:pointer}
+button:hover{background:#ecece9}
+aside{width:260px;flex:none;background:#f7f7f5;border-right:1px solid #e5e5e5;display:flex;flex-direction:column;padding:10px;gap:2px}
+aside.hide{display:none}
+aside button{text-align:left}
+#recents{flex:1;overflow:auto}
+.row{display:flex;align-items:center}.row>.grow{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.muted{color:#777;font-size:13px}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{height:48px;flex:none;display:flex;align-items:center;gap:6px;padding:0 14px}
+#chat{flex:1;overflow:auto}
+.col{max-width:740px;margin:0 auto;padding:0 20px}
+.user{margin:18px 0 18px auto;width:fit-content;max-width:80%;background:#f0f0ee;border-radius:18px;padding:9px 15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai{margin-bottom:24px;overflow-wrap:anywhere}
+pre{background:#f7f7f5;border:1px solid #e5e5e5;border-radius:10px;padding:12px;overflow:auto;font:13px/1.5 Consolas,monospace}
+code{font-family:Consolas,monospace;background:#f0f0ee;border-radius:4px;padding:0 4px}pre code{background:none;padding:0}
+.k{color:#0b6e6e}.s{color:#9a4d00}.c{color:#888}
+table{border-collapse:collapse}td{border:1px solid #e5e5e5;padding:4px 10px}
+blockquote{margin:0;border-left:3px solid #ddd;padding-left:12px;color:#555}
+details{color:#666;font-size:13px;margin:4px 0;white-space:pre-wrap}
+.error{border:1px solid #e6b8b8;background:#fdf5f5;border-radius:10px;padding:10px 14px}
+#home{margin-top:22vh;text-align:center;font:34px Georgia,serif}
+#home span{color:#0b6e6e}
+#composer{width:100%;padding-bottom:10px}
+.box{border:1px solid #ddd;border-radius:22px;padding:10px 12px;box-shadow:0 3px 14px #0000000d;background:#fff}
+textarea{width:100%;border:0;outline:0;resize:none;max-height:200px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #e5e5e5;border-radius:10px;padding:4px 8px;margin:0 6px 6px 0;font-size:13px}
+.chip img{width:42px;height:42px;object-fit:cover;border-radius:6px}
+select{border:0;background:none}
+#drop{position:fixed;inset:12px;border:2px dashed #0b6e6e;background:#eef7f7e6;border-radius:18px;display:none;place-items:center;pointer-events:none}
+#side{width:300px;border-left:1px solid #e5e5e5;padding:14px;overflow:auto;display:none}
+</style></head><body>
+<aside id="nav">
+ <div class="row"><button onclick="nav.classList.toggle('hide')" title="Tutup sidebar">☰</button><button onclick="go(-1)" title="Kembali">‹</button><button onclick="go(1)" title="Maju">›</button><span class="grow"></span>
+ <select id="kind" aria-label="Mode"><option>Chat</option><option>Code</option></select></div>
+ <button onclick="open_(null)">＋ New <span class="muted">Ctrl+N</span></button>
+ <input id="q" placeholder="Search" oninput="render()" style="border:1px solid #e5e5e5;border-radius:8px;padding:4px 9px">
+ <div class="row"><button class="grow" onclick="filterProject()">Projects</button><button onclick="newProject()" title="Proyek baru">＋</button></div>
+ <button onclick="library()">Your library</button>
+ <button onclick="panel('Explore','Belum ada konten untuk dijelajahi.')">Explore <span class="muted">Beta</span></button>
+ <button onclick="plugins()">Plugins</button>
+ <details open id="recents"><summary>Recents</summary><div id="list"></div></details>
+ <button onclick="q.value='';project.value='';render()">View all</button>
+ <div class="muted" id="foot">● Server lokal</div>
+</aside>
+<main>
+ <header><button onclick="nav.classList.toggle('hide')" title="Sidebar">☰</button><b id="title"></b><button id="more" onclick="menu(cur)">⋯</button><span style="flex:1"></span>
+ <button onclick="share()">Share</button><button onclick="outline()">Outline</button></header>
+ <div id="chat"><div class="col" id="msgs"></div></div>
+ <div id="composer" class="col">
+  <div class="box"><div id="chips"></div><textarea id="input" rows="1"></textarea>
+   <div class="row"><button onclick="file.click()" title="Lampirkan file">＋</button><span class="grow"></span><button onclick="voice()" title="Input suara">🎤</button><button id="go" onclick="busy?stop():send()">↑</button></div></div>
+  <div class="row muted"><select id="project" onchange="render()" aria-label="Project"><option value="">Project</option></select><span class="grow">AI dapat membuat kesalahan.</span>
+   <select id="model" aria-label="Model"><option value="">Model default</option></select><select id="level" aria-label="Reasoning"><option>Low</option><option selected>Medium</option><option>High</option></select><select id="mode" aria-label="Mode kerja"><option>Auto</option><option>Manual</option></select></div>
+  <input type="file" id="file" multiple hidden onchange="addFiles(this.files);this.value=''">
+ </div>
+</main>
+<div id="side"></div>
+<div id="drop">Lepaskan file di sini</div>
+<script>
+let chats=[],cur=null,files=[],busy=false,run=null,hist=[],pos=-1;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const api=()=>window.pywebview.api, save=()=>api().save(chats), chat=()=>chats.find(c=>c.id===cur);
+const hl=s=>esc(s).replace(/(#(?!\d+;).*|(?<!:)\/\/.*)|(&#3[49];.*?&#3[49];)|\b(def|class|return|import|from|if|else|for|while|const|let|function|async|await|try|except)\b/g,
+ (m,c,s,k)=>`<span class="${c?'c':s?'s':'k'}">${m}</span>`);
+function md(t){
+ return t.split(/^```/m).map((p,i)=>{
+  if(i%2)return `<button onclick="copy(this.nextElementSibling.innerText)">Copy</button><pre><code>${hl(p.replace(/^.*\n/,''))}</code></pre>`;
+  return p.split(/\n{2,}/).map(b=>{
+   let h=esc(b).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank">$1</a>');
+   const m=h.match(/^(#{1,4}) (.*)$/s); if(m)return `<h${m[1].length+1}>${m[2]}</h${m[1].length+1}>`;
+   if(/^\|/.test(h))return '<table>'+h.split('\n').filter(r=>!/^[|\s:-]+$/.test(r)).map(r=>'<tr>'+r.split('|').slice(1,-1).map(c=>`<td>${c}</td>`).join('')+'</tr>').join('')+'</table>';
+   if(/^([-*]|\d+\.) /.test(h))return (/^\d/.test(h)?'<ol>':'<ul>')+h.split('\n').map(l=>`<li>${l.replace(/^([-*]|\d+\.) /,'')}</li>`).join('')+(/^\d/.test(h)?'</ol>':'</ul>');
+   if(h.startsWith('&#62; '))return `<blockquote>${h.replace(/^&#62; /gm,'')}</blockquote>`;
+   return h?`<p>${h.replace(/\n/g,'<br>')}</p>`:'';
+  }).join('');
+ }).join('');
+}
+const chip=(f,i)=>`<span class="chip">${f.type.startsWith('image/')&&f.data?`<img src="${esc(f.data)}" alt="">`:'📄'} ${esc(f.name)} <span class="muted">${(f.size/1024).toFixed(0)} KB</span>${i>=0?`<button onclick="files.splice(${i},1);chips_()">×</button>`:''}</span>`;
+function aiHtml(m,i,last){
+ const live=busy&&last;
+ return `<div class="ai">${m.steps.map(s=>`<details data-k="${i}-${esc(s.id)}"><summary>${esc(s.label)}</summary>${esc(s.body)}</details>`).join('')}
+ ${md(m.text)}${m.art.map(a=>a.image?`<img src="${esc(a.image)}" style="max-width:100%">`:`<details><summary>${esc(a.title||'Artifact')}</summary>${esc(a.content)}</details>`).join('')}
+ ${live?'<div class="muted">Sedang memproses…</div>':''}
+ ${m.error?`<div class="error">${esc(m.error)} <button onclick="regen()">Try again</button></div>`:''}
+ ${live?'':`<div class="muted"><button onclick="copy(chat().messages[${i}].text)">Copy</button><button onclick="speak(${i})">Read aloud</button>${last?'<button onclick="regen()">Regenerate</button>':''}</div>`}</div>`;
+}
+function render(){
+ const c=chat(), box=document.getElementById('chat'), bottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+ const opened=[...msgs.querySelectorAll('details[open]')].map(d=>d.dataset.k);
+ const h=new Date().getHours(), greet=h<11?'Selamat pagi':h<15?'Selamat siang':h<18?'Selamat sore':'Selamat malam';
+ msgs.innerHTML=c?c.messages.map((m,i)=>m.role==='user'?`<div style="text-align:right">${(m.files||[]).map(f=>chip(f,-1)).join('')}</div><div class="user">${esc(m.text)}</div>`:aiHtml(m,i,i===c.messages.length-1)).join(''):`<div id="home"><span>◆</span> ${greet}</div>`;
+ msgs.querySelectorAll('details').forEach(d=>d.open=opened.includes(d.dataset.k));
+ box.style.flex=c?'1':'0 0 auto'; input.placeholder=c?'Reply…':'Ada yang bisa saya bantu?';
+ title.textContent=c?c.title:''; more.hidden=!c; go_();
+ list.innerHTML=chats.filter(x=>(!project.value||x.project===project.value)&&JSON.stringify([x.title,x.messages.map(m=>m.text)]).toLowerCase().includes(q.value.toLowerCase()))
+  .map(x=>`<div class="row"><button class="grow" onclick="open_('${x.id}')">${esc(x.title)}</button><button onclick="menu('${x.id}')">⋯</button></div>`).join('');
+ if(bottom)box.scrollTop=box.scrollHeight;
+}
+function go_(){document.getElementById('go').textContent=busy?'■':'↑'}
+function open_(id,nohist){cur=id;if(!nohist){hist=hist.slice(0,pos+1);hist.push(id);pos++}render();input.focus()}
+function go(d){if(hist[pos+d]!==undefined){pos+=d;open_(hist[pos],true)}}
+function panel(t,html){side.style.display='block';side.innerHTML=`<button onclick="side.style.display='none'">×</button><h3>${esc(t)}</h3>${html}`}
+function outline(){if(side.style.display==='block')return side.style.display='none';panel('Outline',(chat()?.messages||[]).filter(m=>m.role==='user').map(m=>`<p>${esc(m.text.slice(0,80))}</p>`).join(''))}
+function library(){panel('Your library',chats.flatMap(c=>c.messages.flatMap(m=>m.files||[])).map(f=>chip(f,-1)).join('')||'Lampirkan file di chat untuk mengisinya.')}
+async function plugins(){const r=await api().plugins();panel('Plugins',r.ok?r.items.map(p=>`<p>${esc(p.name)}: ${p.enabled?'aktif':'nonaktif'}</p>`).join(''):`<div class="error">${esc(r.error)}</div>`)}
+function addProject(n){if(n&&![...project.options].some(o=>o.value===n))project.add(new Option(n,n))}
+function ask(label,value,done){panel(label,`<input id="ans" value="${esc(value)}"> <button id="ok">Simpan</button>`);ok.onclick=()=>{side.style.display='none';done(ans.value.trim())}}
+function newProject(){ask('Nama proyek','',n=>{addProject(n);project.value=n;open_(null)})}
+function filterProject(){panel('Projects','Pilih proyek pada menu di bawah kotak input.')}
+function menu(id){const c=chats.find(x=>x.id===id);
+ panel(c.title,'<button id="rn">Rename</button><button id="ex">Export</button><button id="del">Delete</button>');
+ rn.onclick=()=>ask('Judul baru',c.title,n=>{if(n){c.title=n;save();render()}});
+ ex.onclick=()=>api().export('chat.md',c.messages.map(m=>`## ${m.role}\n\n${m.text}`).join('\n\n'));
+ del.onclick=()=>{if(del.textContent==='Delete')return del.textContent='Klik lagi untuk hapus';if(busy&&id===run?.chat)stop();chats=chats.filter(x=>x.id!==id);save();side.style.display='none';open_(cur===id?null:cur)};
+}
+const copy=t=>navigator.clipboard.writeText(t);
+const share=()=>chat()&&copy(chat().messages.map(m=>m.text).join('\n\n')).then(()=>panel('Share','Percakapan disalin ke clipboard.'));
+function speak(i){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(chat().messages[i].text);u.lang='id-ID';speechSynthesis.speak(u)}
+function voice(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return panel('Suara','Input suara tidak tersedia. Tekan Win+H untuk dikte Windows.');const r=new R();r.lang='id-ID';r.onresult=e=>input.value+=e.results[0][0].transcript;r.onerror=()=>panel('Suara','Gagal merekam. Tekan Win+H untuk dikte Windows.');r.start()}
+function chips_(){chips.innerHTML=files.map(chip).join('')}
+function addFiles(l){for(const f of l){if(f.size>20e6){panel('File terlalu besar',esc(f.name)+' melebihi 20 MB.');continue}const r=new FileReader();r.onload=()=>{files.push({name:f.name,type:f.type,size:f.size,data:r.result});chips_()};r.readAsDataURL(f)}}
+function send(){
+ const text=input.value.trim();if(busy||(!text&&!files.length))return;
+ let c=chat();if(!c){c={id:'c'+Date.now(),title:(text||files[0].name).slice(0,50),project:project.value,messages:[]};chats.unshift(c);open_(c.id)}
+ c.messages.push({role:'user',text,files});files=[];input.value='';chips_();ask_(c);
+}
+function ask_(c){
+ const u=c.messages.at(-1), history=c.messages.slice(0,-1).map(m=>({role:m.role,content:m.text}));
+ const m={role:'assistant',text:'',steps:[],art:[],error:''};c.messages.push(m);busy=true;run={id:'r'+Date.now(),chat:c.id,m};render();
+ api().send(run.id,{message:u.text,files:u.files,history,model:model.value,level:level.value,mode:mode.value.toLowerCase(),kind:kind.value.toLowerCase()});
+}
+function step(m,id,label,body,append){let s=m.steps.find(x=>x.id===id);if(!s)m.steps.push(s={id,label,body:''});s.label=label;s.body=append?s.body+body:body||s.body}
+function onEvent(id,e){
+ if(!run||run.id!==id)return;const m=run.m;
+ if(e.type==='token')m.text+=e.text;
+ else if(e.type==='thinking')step(m,'think','Thought process',e.text||'',true);
+ else if(e.type==='tool_start')step(m,e.id||e.name,`Menjalankan ${e.name}…`,e.input||'');
+ else if(e.type==='tool_end')step(m,e.id||e.name,`Used ${e.name}`,e.output||'');
+ else if(e.type==='source')step(m,'src','Searched sources',`${e.title||''} ${e.url||''}\n${e.snippet||''}\n`,true);
+ else if(e.type==='artifact')m.art.push(e);
+ else if(e.type==='error')m.error=e.message;
+ else if(e.type==='done'){busy=false;run=null;save()}
+ render();
+}
+function stop(){api().stop();busy=false;run=null;save();render()}
+function regen(){const c=chat();if(busy||!c)return;c.messages.pop();ask_(c)}
+input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
+onkeydown=e=>{if(e.ctrlKey&&e.key.toLowerCase()==='n'){e.preventDefault();open_(null)}};
+let depth=0;const isFile=e=>e.dataTransfer.types.includes('Files');
+ondragenter=e=>{if(isFile(e)){depth++;drop.style.display='grid'}};
+ondragleave=e=>{if(isFile(e)&&!--depth)drop.style.display='none'};
+ondragover=e=>e.preventDefault();
+ondrop=e=>{e.preventDefault();depth=0;drop.style.display='none';addFiles(e.dataTransfer.files)};
+addEventListener('pywebviewready',async()=>{chats=await api().load();chats.forEach(c=>addProject(c.project));open_(null)});
+</script></body></html>

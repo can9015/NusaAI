@@ -42,7 +42,53 @@ The defaults intentionally reuse these existing local data files:
 - `knowledge_sources/`
 - `latest_scene_facts.json`
 
-Do not delete these during the upgrade. Schema changes are additive. The `nusantara-test` project ID is kept as the default so the existing decisions/tasks from the previous working session remain available. Change the project ID only when starting a genuinely separate Blender project.
+Do not delete these during the upgrade. Schema changes are additive. The `nusantara-test` project ID remains the default to preserve the identity of the prior project. The currently audited SQLite file is valid but contains no saved snapshots, decisions, or tasks; restore available history through the explicit recovery workflow below. Change the project ID only when starting a genuinely separate Blender project.
+
+Memory startup now performs a read-only integrity/schema/project check before opening SQLite. If the configured database is missing or points to a different project, the Agent stops instead of silently creating an empty database. Creating a genuinely new database requires the explicit `memory-init --confirm-new` command, and it refuses to overwrite an existing file.
+
+## Memory audit and recovery
+
+Run a read-only audit first:
+
+```powershell
+uv run nusantara-ai memory-audit
+```
+
+The historic snapshot from the previous Git foundation can be extracted without changing its original bytes. Run this from the Agent folder:
+
+```powershell
+Set-Location -LiteralPath 'D:\Webserver\AIProjects\NusantaraAI\agent'
+
+@'
+import subprocess
+from pathlib import Path
+
+repo = Path(r"D:\Webserver\AIProjects")
+commit = "f47e7386bb1da14588bcc27d63751b83dc2590bf"
+git_path = "NusantaraAI/agent/latest_scene_facts.json"
+result = subprocess.run(
+    ["git", "show", f"{commit}:{git_path}"],
+    cwd=repo,
+    capture_output=True,
+    check=True,
+)
+destination = Path("recovery") / "latest_scene_facts.json"
+destination.parent.mkdir(parents=True, exist_ok=True)
+destination.write_bytes(result.stdout)
+print(f"Recovered {len(result.stdout):,} bytes to {destination.resolve()}")
+'@ | uv run python -
+```
+
+Both recovery commands are dry-run by default. Inspect the project ID, source ref, hash, timestamps, decision status and task descriptions before committing an import:
+
+```powershell
+uv run nusantara-ai memory-import-snapshot --path .\recovery\latest_scene_facts.json --source-ref "git:can9015/NusaAI@f47e7386bb1da14588bcc27d63751b83dc2590bf:NusantaraAI/agent/latest_scene_facts.json"
+uv run nusantara-ai memory-import-manifest --path .\recovery\legacy_memory_manifest.json
+```
+
+After reviewing the dry-run output, add `--confirm` to each command to perform the import. Each confirmed import first creates a consistent SQLite backup under `runtime\backups\`. Imports are idempotent for the same source reference and file hash. A recovered snapshot retains its original capture timestamp and is explicitly labeled historical; it never overrides current Blender MCP live facts. Recovered decisions/tasks retain import provenance. The access-route task is restored with its known title only; its missing technical details must be planned again before execution.
+
+Only use `memory-init --confirm-new` when intentionally starting a genuinely new project and the configured database file does not exist. Never use it to repair, replace, or bypass an existing memory database.
 
 ## Install / update
 
@@ -91,6 +137,18 @@ uv run nusantara-ai embeddings --limit 2000 --batch-size 24
 
 Start with a limited sample. A full embedding index over 143k+ documentation chunks can consume substantial disk, RAM and time; do not enable it just because the feature exists.
 
+## Intent routing and terminal input
+
+The terminal Agent routes prompts into five conservative modes:
+
+- `discussion`: conceptual questions and ordinary dialogue. Ambiguous prompts default here.
+- `research`: uses matching local Knowledge Brain references. Direct web search is not connected yet; the Agent must not claim it browsed the internet.
+- `analysis`: findings, evidence, assumptions, alternatives and risks; no scene mutation.
+- `planning`: conceptual plans or a reviewable structured plan for an explicitly requested supported modeling operation.
+- `execution`: never starts from ordinary chat. Use the explicit `/execute PLAN_ID` control after inspecting the stored plan.
+
+Word matching uses complete tokens/phrases instead of arbitrary substrings. For example, `pembangunan` and `membangun` are not treated as the imperative token `bangun`. Explanatory wording such as `jelaskan cara membuat jalan` stays in discussion mode. The router is a deterministic safety boundary, not a semantic replacement for Qwen reasoning; ambiguous requests are not promoted to scene operations.
+
 ## Start terminal agent
 
 Make sure Blender is open, the Blender Lab MCP add-on is active, and its TCP service is reachable. Then:
@@ -100,6 +158,17 @@ uv run nusantara-ai run
 ```
 
 READ-ONLY is ON by default. `/readonly off` only unlocks the controlled plan execution route; each plan still requires `/execute PLAN_ID` and typing `YA` after reviewing the full plan. `/readonly on` locks it again.
+
+Single-line input works as before. For a multiline prompt, enter three double quotes on their own line, write the whole prompt, then enter three double quotes again:
+
+```text
+Kamu> """
+Saya ingin merancang lingkungan desa 3D.
+Jelaskan pembagian collection, modular assets, dan urutan modeling.
+"""
+```
+
+A trailing backslash can also continue a line. Slash commands such as `/status` and `/execute PLAN_ID` remain single-line controls.
 
 ## Start the Flutter local API
 

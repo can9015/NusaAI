@@ -56,8 +56,18 @@ API_ENTRIES: dict[str, dict[str, Any]] = {
         "anchor": "link",
         "summary": "Menautkan Object yang sudah ada ke Collection ini. Collection harus sudah tersedia; method ini bukan pembuat Collection.",
         "parameters": [("object", "bpy.types.Object", "Object yang akan ditambahkan ke Collection; tidak boleh None.")],
-        "result": "Dokumentasi mendeskripsikan operasi penautan; jangan mengandalkan nilai return untuk identifikasi Object.",
+        "result": "Operasi penautan Object ke Collection; jangan mengandalkan nilai return untuk identifikasi Object.",
         "example": "target_collection.objects.link(obj)",
+    },
+    "collection.children.link": {
+        "signature": "collection.children.link(child)",
+        "page": "bpy.types.CollectionChildren.html",
+        "url": "https://docs.blender.org/api/5.3/bpy.types.CollectionChildren.html",
+        "anchor": "link",
+        "summary": "Menautkan sebuah Collection sebagai child dari Collection induk. Ini membentuk hierarki Collection, bukan memasukkan Object.",
+        "parameters": [("child", "bpy.types.Collection", "Collection anak yang akan ditautkan; tidak boleh None.")],
+        "result": "Operasi penautan Collection anak ke Collection induk.",
+        "example": "parent_collection.children.link(child_collection)",
     },
 }
 
@@ -70,24 +80,32 @@ FLOW_ORDER = [
 
 ALIASES = {
     "bpy.data.meshes.new": ("bpy.data.meshes.new", "meshes.new"),
-    "mesh.from_pydata": ("mesh.from_pydata", ".from_pydata", "from_pydata"),
+    "mesh.from_pydata": ("mesh.from_pydata", "from_pydata"),
     "bpy.data.objects.new": ("bpy.data.objects.new", "objects.new"),
     "collection.objects.link": (
         "collection.objects.link",
-        "bpy.context.scene.collection.objects.link",
-        "scene.collection.objects.link",
+        "collectionobjects.link",
         "objects.link",
+    ),
+    "collection.children.link": (
+        "collection.children.link",
+        "collectionchildren.link",
+        "children.link",
     ),
 }
 
 
+def _alias_matches(query: str, alias: str) -> bool:
+    # Token boundaries prevent CollectionObjects.link from being mistaken for
+    # the substring objects.link, while still matching parent.objects.link.
+    pattern = r"(?<![a-z0-9_])" + re.escape(alias) + r"(?![a-z0-9_])"
+    return re.search(pattern, query, flags=re.IGNORECASE) is not None
+
+
 def _find_symbols(query: str) -> list[str]:
-    q = query.casefold()
     found: list[str] = []
-    # Prefer fully-qualified identifiers; aliases are only a fallback.
-    for key in FLOW_ORDER:
-        aliases = ALIASES[key]
-        if any(alias in q for alias in aliases):
+    for key in API_ENTRIES:
+        if any(_alias_matches(query, alias) for alias in ALIASES.get(key, ())):
             found.append(key)
     return found
 
@@ -116,6 +134,7 @@ def _local_citation(knowledge: Any, symbol: str) -> str | None:
         "mesh.from_pydata": "from_pydata(vertices, edges, faces",
         "bpy.data.objects.new": "new(name, object_data)",
         "collection.objects.link": "link(object)",
+        "collection.children.link": "link(child)",
     }[symbol]
     expected = entry["page"].casefold()
     for hit in hits:
@@ -131,7 +150,7 @@ def _local_citation(knowledge: Any, symbol: str) -> str | None:
 
 def _format_entry(symbol: str, knowledge: Any = None) -> str:
     item = API_ENTRIES[symbol]
-    lines = [f"### {symbol}", f"Signature resmi Blender 5.3: `{item['signature']}`", item["summary"], "Parameter:"]
+    lines = [f"### {symbol}", f"Signature pada katalog API terkurasi Blender 5.3: `{item['signature']}`", item["summary"], "Parameter:"]
     for name, type_name, description in item["parameters"]:
         lines.append(f"- `{name}` ({type_name}): {description}")
     lines.append(f"Keterangan hasil: {item['result']}")
@@ -173,6 +192,27 @@ def _flow_answer(knowledge: Any = None) -> str:
     return "\n".join(sections)
 
 
+def _collection_link_comparison(knowledge: Any = None) -> str:
+    return "\n".join([
+        "## Perbandingan Collection.children.link dan Collection.objects.link",
+        "",
+        "| API | Target yang ditautkan | Kegunaan |",
+        "|---|---|---|",
+        "| `collection.children.link(child)` | `Collection` | Menempatkan Collection sebagai anak dari Collection induk; membentuk hierarki di Outliner. |",
+        "| `collection.objects.link(object)` | `Object` | Menempatkan Object (misalnya mesh, camera, atau light) ke dalam Collection. |",
+        "",
+        "**Perbedaan penting:** `CollectionChildren.link` menerima sebuah Collection, sedangkan `CollectionObjects.link` menerima sebuah Object. Keduanya bukan method yang saling menggantikan.",
+        "",
+        "### 1. collection.children.link",
+        _format_entry("collection.children.link", knowledge),
+        "",
+        "### 2. collection.objects.link",
+        _format_entry("collection.objects.link", knowledge),
+        "",
+        "**Kapan digunakan:** gunakan `parent_collection.children.link(child_collection)` ketika menyusun Collection bertingkat. Gunakan `target_collection.objects.link(obj)` ketika memasukkan Object ke Collection yang sudah ada.",
+    ])
+
+
 def answer_verified_api_query(query: str, knowledge: Any = None) -> str | None:
     """Answer well-known mesh/object-creation API questions deterministically.
 
@@ -183,6 +223,8 @@ def answer_verified_api_query(query: str, knowledge: Any = None) -> str | None:
         return None
     q = query.casefold().strip()
     symbols = _find_symbols(q)
+    if "collection.children.link" in symbols and "collection.objects.link" in symbols:
+        return _collection_link_comparison(knowledge)
     if _looks_like_mesh_creation_flow(q) or len(symbols) >= 3 or (
         "urutan" in q and len(symbols) >= 2
     ):
