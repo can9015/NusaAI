@@ -4,6 +4,7 @@ from pathlib import Path
 
 from nusantara_ai.config import Settings
 from nusantara_ai.desktop_server import create_app
+from nusantara_ai.memory_recovery import initialize_memory_database
 
 
 class DesktopServerTests(unittest.TestCase):
@@ -27,7 +28,17 @@ class DesktopServerTests(unittest.TestCase):
 
     def test_server_is_loopback_and_exposes_expected_routes(self):
         with tempfile.TemporaryDirectory() as temp:
-            app = create_app(self._settings(temp))
+            settings = self._settings(temp)
+            # AgentEngine intentionally rejects a missing memory database.
+            # Initialize an isolated test database explicitly instead of
+            # weakening the production startup guard.
+            initialize_memory_database(
+                settings.memory_db,
+                settings.project_id,
+                settings.project_name,
+                confirmed=True,
+            )
+            app = create_app(settings)
             self.assertEqual(app.state.token, "test-local-token")
             paths = {route.path for route in app.routes}
             self.assertTrue({"/health", "/api/status", "/api/chat", "/api/read-only", "/api/memory"}.issubset(paths))
