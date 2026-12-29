@@ -25,6 +25,7 @@ from .intent_router import (
     intent_instruction,
     is_research_followup,
     needs_knowledge_retrieval,
+    needs_project_memory_context,
     needs_live_facts,
     unsupported_modeling_assets,
 )
@@ -107,6 +108,8 @@ class AgentEngine:
         self.read_only = self.settings.read_only_default
         self.history: list[dict[str, str]] = []
         self.last_intent: Intent | None = None
+        self.history_intent: Intent | None = None
+        self._last_chat_metadata: dict[str, Any] = {}
         self._turn_lock = asyncio.Lock()
 
     async def connect(self) -> dict[str, Any]:
@@ -156,9 +159,17 @@ class AgentEngine:
         return packet
 
     def _resolve_intent(self, prompt: str) -> IntentDecision:
+        previous_intent = getattr(self, "last_intent", None)
         decision = classify_intent(prompt)
-        if getattr(self, "last_intent", None) is Intent.RESEARCH and is_research_followup(prompt):
+        if previous_intent is Intent.RESEARCH and is_research_followup(prompt):
             decision = IntentDecision(Intent.RESEARCH, "follow_up_to_research")
+
+        history_intent = getattr(self, "history_intent", None)
+        if history_intent is Intent.RESEARCH and decision.intent is not Intent.RESEARCH:
+            # Do not leak old research disclaimers or source context into a new
+            # conceptual discussion/analysis thread.
+            self.history = []
+        self.history_intent = decision.intent
         self.last_intent = decision.intent
         return decision
 
@@ -206,6 +217,12 @@ class AgentEngine:
         response.raise_for_status()
         data = response.json()
         content = data.get("message", {}).get("content", "")
+        self._last_chat_metadata = {
+            "done": data.get("done"),
+            "done_reason": data.get("done_reason"),
+            "eval_count": data.get("eval_count"),
+            "prompt_eval_count": data.get("prompt_eval_count"),
+        }
         return str(content).strip()
 
     async def _object_detail_answer(self, prompt: str, facts: dict[str, Any]) -> str | None:
@@ -322,7 +339,11 @@ class AgentEngine:
                     "Jangan membuat klaim tentang kondisi scene Blender saat ini."
                 )
 
-            memory_context = self._memory_context()
+            memory_context = (
+                self._memory_context()
+                if needs_project_memory_context(prompt, decision)
+                else "PROJECT MEMORY TIDAK DIMASUKKAN: pertanyaan ini tidak meminta keputusan/task tersimpan. Jangan menyebut detail memori proyek yang tidak relevan."
+            )
             if needs_knowledge_retrieval(contextual_query, decision.intent):
                 knowledge_context, knowledge_hits = self.retriever.build_context(
                     contextual_query, top_k=5, max_chars=6500
