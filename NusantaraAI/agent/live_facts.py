@@ -507,7 +507,7 @@ def format_live_object_detail(detail: dict[str, Any], object_name: str, user_tex
 
     q = user_text.casefold()
     requested: set[str] = set()
-    if any(term in q for term in ("dimensi", "ukuran", "posisi", "lokasi", "rotasi", "rotation", "scale", "transformasi")):
+    if any(term in q for term in ("dimensi", "dimensions", "ukuran", "posisi", "position", "lokasi", "location", "rotasi", "rotation", "skala", "scale", "transformasi")):
         requested.update(("location", "rotation", "scale", "dimensions"))
     if "material" in q:
         requested.add("materials")
