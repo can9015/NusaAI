@@ -163,36 +163,55 @@ def needs_live_facts(prompt: str, decision: IntentDecision | None = None) -> boo
     return has_any_phrase(prompt, LIVE_FACT_TERMS)
 
 
+TECHNICAL_KNOWLEDGE_TERMS = (
+    "blender api", "python api", "bpy", "mesh", "meshes", "vertex", "vertices",
+    "edge", "face", "polygon", "collection", "datablock", "modifier",
+    "material", "shader", "texture", "uv", "lighting", "render", "animation",
+    "armature", "geometry nodes", "camera", "curve", "spline", "bmesh",
+    "node editor", "principled bsdf", "eevee", "cycles",
+)
+
+
 def needs_knowledge_retrieval(prompt: str, intent: Intent) -> bool:
-    if intent in {Intent.RESEARCH, Intent.ANALYSIS, Intent.PLANNING}:
+    # Knowledge is retrieved only for an explicit technical subject. Broad
+    # village/game planning must not be padded with random API pages.
+    if has_any_phrase(prompt, TECHNICAL_KNOWLEDGE_TERMS):
         return True
-    # Technical Blender discussions may benefit from local documentation.
-    return has_any_phrase(prompt, (
-        "blender api", "python api", "bpy", "mesh", "vertex", "vertices",
-        "edge", "face", "collection", "modifier", "material", "shader",
-        "texture", "uv", "lighting", "render", "animation", "armature",
-        "geometry nodes", "camera", "object datablock",
-    ))
+    # Research without a named technical subject should not query a technical
+    # Blender API corpus and pretend the result is relevant.
+    return False
 
 
 def intent_instruction(intent: Intent) -> str:
     instructions = {
         Intent.DISCUSSION: (
             "MODE DISKUSI: jawab konseptual dan dialogis. Jangan membuat plan eksekusi "
-            "atau menganggap pengguna meminta perubahan Blender kecuali permintaannya eksplisit."
+            "atau menganggap pengguna meminta perubahan Blender kecuali permintaannya eksplisit. "
+            "Jangan menyisipkan kode Python/API kecuali pengguna meminta kode atau contoh implementasi. "
+            "Jangan menambahkan referensi Knowledge Base yang hanya kebetulan cocok pada satu kata."
         ),
         Intent.RESEARCH: (
             "MODE RISET: bedakan fakta terdokumentasi, ringkasan sumber lokal, dan hal yang belum diketahui. "
-            "Versi ini belum memiliki konektor pencarian web langsung; jangan mengaku telah membuka internet. "
-            "Gunakan referensi Knowledge Brain lokal bila tersedia dan sebutkan keterbatasannya."
+            "Versi ini tidak memiliki konektor pencarian web langsung. Jangan mengaku telah membuka internet, "
+            "membaca halaman online, atau memverifikasi informasi terkini. Knowledge Brain adalah korpus lokal "
+            "dan hanya boleh dipakai bila judul serta isi sumber benar-benar relevan dengan pertanyaan."
         ),
         Intent.ANALYSIS: (
-            "MODE ANALISIS: uraikan temuan, bukti, asumsi, alternatif, risiko, dan tingkat kepastian. "
-            "Jangan mengubah scene atau mengeluarkan perintah eksekusi."
+            "MODE ANALISIS: pisahkan FAKTA TERAMATI, INFORMASI YANG BELUM TERSEDIA, PENALARAN, "
+            "RISIKO, dan REKOMENDASI. Jangan mengubah scene atau mengeluarkan perintah eksekusi. "
+            "Jangan mengarang durasi, dimensi, koordinat, dependensi, properti object, atau prasyarat. "
+            "Jangan mengubah catatan snapshot historis menjadi fakta scene aktif. "
+            "Jangan membuat contoh kode kecuali diminta."
         ),
         Intent.PLANNING: (
-            "MODE PERENCANAAN: susun tujuan, batasan, prasyarat, urutan tahapan, dependensi, "
-            "risiko, kebutuhan referensi, dan kriteria verifikasi. Ini rencana konseptual, bukan izin eksekusi."
+            "MODE PERENCANAAN: susun tujuan, ruang lingkup, batasan, prasyarat TERKONFIRMASI, "
+            "hal yang belum diketahui, urutan tahapan, dependensi yang memiliki dasar, risiko, kebutuhan "
+            "referensi, dan kriteria verifikasi. Setiap asumsi harus diberi label ASUMSI dan tidak boleh "
+            "ditulis sebagai fakta atau prasyarat. Jangan membuat estimasi waktu kecuali diminta dan memiliki "
+            "dasar yang dapat dijelaskan. Jangan menganggap object di snapshot historis wajib ada pada scene "
+            "sekarang. Keputusan preservation berarti jangan mengubah object tersebut bila ditemukan; itu "
+            "bukan bukti bahwa object masih ada atau syarat agar project bisa berjalan. "
+            "Ini rencana konseptual, bukan izin eksekusi. Jangan buat kode kecuali diminta."
         ),
         Intent.EXECUTION: (
             "MODE EKSEKUSI: jangan jalankan Blender dari chat biasa. Eksekusi hanya melalui "
