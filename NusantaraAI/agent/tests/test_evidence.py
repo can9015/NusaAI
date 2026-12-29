@@ -23,6 +23,35 @@ bpy.context.scene.collection.objects.link(obj)
         report = validate_python_code("obj.link(collection)")
         self.assertFalse(report.safe)
 
+    def test_rejects_collection_passed_to_objects_link(self):
+        code = '''
+parent = bpy.data.collections.new("Parent")
+child = bpy.data.collections.new("Child")
+parent.objects.link(child)
+'''
+        report = validate_python_code(code)
+        self.assertFalse(report.safe)
+        self.assertTrue(any("mengharapkan Object" in item for item in report.errors))
+
+    def test_rejects_object_passed_to_collection_children_link(self):
+        code = '''
+parent = bpy.data.collections.new("Parent")
+child_object = bpy.data.objects.new("ChildObject", None)
+parent.children.link(child_object)
+'''
+        report = validate_python_code(code)
+        self.assertFalse(report.safe)
+        self.assertTrue(any("mengharapkan Collection" in item for item in report.errors))
+
+    def test_allows_collection_children_link_with_collection_target(self):
+        code = '''
+parent = bpy.data.collections.new("Parent")
+child = bpy.data.collections.new("Child")
+parent.children.link(child)
+'''
+        report = validate_python_code(code)
+        self.assertTrue(report.safe, report.errors)
+
     def test_rejects_from_pydata_with_too_few_arguments(self):
         report = validate_python_code("mesh.from_pydata(vertices, faces)")
         self.assertFalse(report.safe)
