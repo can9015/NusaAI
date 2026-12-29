@@ -114,6 +114,13 @@ class IntentRouterTests(unittest.TestCase):
         self.assertTrue(needs_live_facts("Tipe masing-masing object dan jumlah keseluruhannya."))
         self.assertTrue(needs_live_facts("Gunakan hasil pembacaan Blender MCP, bukan snapshot historis."))
 
+    def test_live_collection_and_object_properties_trigger_mcp(self):
+        self.assertTrue(needs_live_facts("Tampilkan hierarki Collection yang ada di scene."))
+        self.assertTrue(needs_live_facts("Object apa saja dalam Collection AI_QWEN_TEST?"))
+        self.assertTrue(needs_live_facts("Tampilkan material Cube."))
+        self.assertTrue(needs_live_facts("Tampilkan modifier pada Cube."))
+        self.assertFalse(needs_live_facts("Jelaskan konsep material pada object 3D."))
+
     def test_saved_task_title_is_not_misclassified_as_a_modeling_command(self):
         prompt = 'Apa status task "Tambahkan jalur akses" yang tersimpan?'
         decision = classify_intent(prompt)
