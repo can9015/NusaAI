@@ -80,6 +80,20 @@ class RetrievalTests(unittest.TestCase):
             )
             self.assertEqual(hits, [])
 
+    def test_query_without_specific_concepts_returns_no_generic_pages(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            docs = root / "docs"
+            docs.mkdir()
+            (docs / "objects.md").write_text(
+                "# Objects API\n\nBlender Python API object reference.",
+                encoding="utf-8",
+            )
+            kb = KnowledgeBase(root / "kb.sqlite3")
+            kb.index_path(docs, version="Blender 5.3 API")
+            hits = HybridRetriever(kb).search("Blender Python API", top_k=5)
+            self.assertEqual(hits, [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
