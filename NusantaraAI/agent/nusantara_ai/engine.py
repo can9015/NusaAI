@@ -312,6 +312,16 @@ class AgentEngine:
         prompt = prompt.strip()
         if not prompt:
             return {"kind": "error", "answer": "Instruksi kosong."}
+        if re.fullmatch(r"(?:uv\\s+run\\s+)?nusantara-ai\\s+run", prompt, flags=re.IGNORECASE):
+            return {
+                "kind": "command_hint",
+                "answer": (
+                    "Anda sudah berada di dalam prompt interaktif Nusantara AI (Kamu>). "
+                    "Perintah `uv run nusantara-ai run` dijalankan di PowerShell, bukan di prompt ini. "
+                    "Ketik /exit untuk keluar, lalu jalankan perintah tersebut dari direktori agent."
+                ),
+                "read_only": self.read_only,
+            }
 
         decision = self._resolve_intent(prompt)
         contextual_query = self._contextual_query(prompt, decision)
