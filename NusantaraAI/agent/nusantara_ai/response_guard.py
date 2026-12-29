@@ -33,6 +33,19 @@ PYTHON_BLOCK_RE = re.compile(
 )
 
 
+TRAILING_LIST_MARKER_RE = re.compile(r"(?:^|\\n)\\s*(?:[-*]|\\d+[.)])\\s*$")
+
+
+def is_obviously_incomplete(answer: str) -> bool:
+    """Detect a visibly unfinished final Markdown list marker."""
+    return bool(answer.strip()) and TRAILING_LIST_MARKER_RE.search(answer.rstrip()) is not None
+
+
+def remove_trailing_incomplete_marker(answer: str) -> str:
+    """Remove only a dangling final list marker before requesting continuation."""
+    return TRAILING_LIST_MARKER_RE.sub("", answer.rstrip()).rstrip()
+
+
 def strip_unrequested_python_blocks(prompt: str, answer: str) -> tuple[str, int]:
     """Remove Python examples unless the user explicitly asked for code.
 
