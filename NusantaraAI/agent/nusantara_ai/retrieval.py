@@ -40,6 +40,32 @@ def _relevance_overlap(query_concepts: set[str], item: dict[str, Any]) -> set[st
     return query_concepts & source_terms
 
 
+
+def _metadata_overlap(query_concepts: set[str], item: dict[str, Any]) -> set[str]:
+    """Return query concepts present in the page identity, not only incidental body text."""
+    path = str(item.get("source_path", "")).replace("\\", "/")
+    page_identity = " ".join(
+        (
+            str(item.get("source_title", "")),
+            str(item.get("heading", "")),
+            Path(path).name,
+        )
+    ).casefold()
+    return query_concepts & set(re.findall(r"[a-z0-9_]+", page_identity))
+
+
+def _is_generic_index_source(item: dict[str, Any]) -> bool:
+    """Exclude site-wide indexes that repeat terms from many unrelated API pages."""
+    path = str(item.get("source_path", "")).replace("\\", "/").casefold()
+    name = path.rsplit("/", 1)[-1]
+    title = str(item.get("source_title", "")).strip().casefold()
+    return (
+        name.startswith("genindex")
+        or name in {"search.html", "searchindex.js", "searchindex.json"}
+        or (name in {"index.html", "index.htm"} and title in {"index", "general index", "api index"})
+    )
+
+
 def _cosine(left: list[float], right: list[float]) -> float:
     if len(left) != len(right) or not left:
         return -1.0
@@ -154,7 +180,8 @@ class HybridRetriever:
     def search(self, query: str, *, top_k: int = 6) -> list[dict[str, Any]]:
         if not query.strip():
             return []
-        exact_and_fts = self.knowledge.search(query, top_k=max(top_k, top_k * 2), version=self.version)
+        # Retrieve a wider candidate pool; strict page-identity filtering happens below.
+        exact_and_fts = self.knowledge.search(query, top_k=min(12, max(top_k * 4, top_k)), version=self.version)
         semantic = self._semantic_hits(query, top_k) if self.embedder else []
         merged: dict[int, dict[str, Any]] = {}
         for rank, item in enumerate(exact_and_fts):
@@ -184,17 +211,21 @@ class HybridRetriever:
             if item.get("match_kind") == "official_api_class_page":
                 relevant.append(item)
                 continue
-            # A query containing only generic terms (e.g. "Blender Python API")
-            # has no measurable topical relevance for a specific documentation
-            # page. Do not return arbitrary FTS matches in that case.
+            if _is_generic_index_source(item):
+                continue
+            # A page must match the subject in its title/heading/path as well as
+            # in its body. This prevents broad class pages from matching merely
+            # because they mention common words like mesh or material.
             if not concepts:
                 continue
+            metadata_overlap = _metadata_overlap(concepts, item)
             overlap = _relevance_overlap(concepts, item)
             minimum_overlap = min(2, len(concepts))
-            if len(overlap) < minimum_overlap:
+            if not metadata_overlap or len(overlap) < minimum_overlap:
                 continue
             clone = dict(item)
             clone["query_concepts_matched"] = sorted(overlap)
+            clone["query_metadata_matched"] = sorted(metadata_overlap)
             relevant.append(clone)
 
         # Keep only one result per source page to avoid repetitive chunks.

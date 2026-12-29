@@ -2,10 +2,13 @@ import unittest
 
 from nusantara_ai.response_guard import (
     is_obviously_incomplete,
+    merge_continuation,
     normalize_known_api_pseudonyms,
     remove_trailing_incomplete_marker,
     strip_unrequested_python_blocks,
     strip_unverified_scene_state_claims,
+    strip_misassigned_gltf_import_options,
+    strip_unrequested_cjk_text,
 )
 
 
@@ -86,6 +89,74 @@ class ResponseGuardTests(unittest.TestCase):
         self.assertIn("collection.objects.link(object)", cleaned)
         self.assertIn("collection.children.link(child_collection)", cleaned)
         self.assertNotIn("Collection Objects.link()", cleaned)
+
+
+    def test_conceptual_collection_and_object_scene_language_is_not_removed(self):
+        answer = (
+            "Collection mengelompokkan object dalam scene assembly.\\n"
+            "Satu object dapat menjadi anggota beberapa Collection dalam scene yang sama."
+        )
+        cleaned, count = strip_unverified_scene_state_claims(answer, live_facts_read=False)
+        self.assertEqual(count, 0)
+        self.assertEqual(cleaned, answer)
+
+    def test_current_scene_inventory_claim_is_removed(self):
+        answer = "Saat ini scene Blender Anda memiliki 3 object: Cube, Camera, Light."
+        cleaned, count = strip_unverified_scene_state_claims(answer, live_facts_read=False)
+        self.assertEqual(count, 1)
+        self.assertNotIn("Cube", cleaned)
+        self.assertIn("Live Facts tidak dibaca", cleaned)
+
+    def test_continuation_duplicate_heading_and_paragraph_are_removed(self):
+        previous = (
+            "Bagian sebelumnya.\\n\\n"
+            "### 7. Persiapan LOD\\n\\n"
+            "Sistem LOD merupakan bagian dari optimasi runtime."
+        )
+        continuation = (
+            "### 7. Persiapan LOD\\n\\n"
+            "Sistem LOD merupakan bagian dari optimasi runtime.\\n\\n"
+            "### 8. Export GLB\\n\\n"
+            "Validasi dilakukan di runtime."
+        )
+        merged = merge_continuation(previous, continuation)
+        self.assertEqual(merged.count("### 7. Persiapan LOD"), 1)
+        self.assertEqual(merged.count("Sistem LOD merupakan bagian dari optimasi runtime."), 1)
+        self.assertIn("### 8. Export GLB", merged)
+
+    def test_unrequested_cjk_fragment_is_removed(self):
+        cleaned, count = strip_unrequested_cjk_text(
+            "Jelaskan dalam Bahasa Indonesia.",
+            "Faktor ini terkait beberapa 这些因素 teknis."
+        )
+        self.assertEqual(count, 1)
+        self.assertNotIn("这些因素", cleaned)
+        self.assertIn("Faktor ini terkait beberapa teknis.", cleaned)
+
+    def test_cjk_is_preserved_when_user_requests_that_script(self):
+        answer = "这是一段中文说明。"
+        cleaned, count = strip_unrequested_cjk_text("请用中文回答。", answer)
+        self.assertEqual(count, 0)
+        self.assertEqual(cleaned, answer)
+
+    def test_import_only_gltf_options_are_held_from_export_operator_paragraph(self):
+        answer = (
+            "Gunakan operator bpy.ops.export_scene.gltf dengan parameter "
+            "import_pack_images=True dan merge_vertices=False."
+        )
+        cleaned, count = strip_misassigned_gltf_import_options(answer)
+        self.assertEqual(count, 1)
+        self.assertNotIn("import_pack_images=True", cleaned)
+        self.assertIn("opsi impor glTF", cleaned)
+
+    def test_correct_import_export_distinction_is_preserved(self):
+        answer = (
+            "import_pack_images adalah opsi impor, bukan opsi ekspor. "
+            "Periksa signature operator ekspor secara terpisah."
+        )
+        cleaned, count = strip_misassigned_gltf_import_options(answer)
+        self.assertEqual(count, 0)
+        self.assertEqual(cleaned, answer)
 
 
 if __name__ == "__main__":

@@ -95,5 +95,38 @@ class RetrievalTests(unittest.TestCase):
             self.assertEqual(hits, [])
 
 
+    def test_unrelated_class_and_global_index_are_filtered_from_glb_pipeline_query(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            docs = root / "docs"
+            docs.mkdir()
+            (docs / "export_scene.md").write_text(
+                "# Export Scene Operators\\n\\n"
+                "Blender glTF export scene operator writes GLB files and exports mesh data.",
+                encoding="utf-8",
+            )
+            (docs / "fluid_domain.md").write_text(
+                "# FluidDomainSettings\\n\\n"
+                "This unrelated fluid domain page mentions mesh, material, collision, "
+                "scene, GLB, export, import, runtime and texture many times.",
+                encoding="utf-8",
+            )
+            (docs / "genindex-all.html").write_text(
+                "<html><head><title>Index</title></head><body><h1>Index</h1>"
+                "GLB glTF export scene import runtime collision material</body></html>",
+                encoding="utf-8",
+            )
+            kb = KnowledgeBase(root / "kb.sqlite3")
+            kb.index_path(docs, version="Blender 5.3 API")
+            hits = HybridRetriever(kb).search(
+                "Flutter Scene GLB glTF export scene import runtime collision material",
+                top_k=5,
+            )
+            titles = [str(hit["source_title"]).casefold() for hit in hits]
+            self.assertTrue(any("export scene" in title for title in titles))
+            self.assertFalse(any("fluiddomain" in title for title in titles))
+            self.assertFalse(any("index" == title for title in titles))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
