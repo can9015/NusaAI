@@ -35,9 +35,9 @@ PYTHON_BLOCK_RE = re.compile(
 
 TRAILING_LIST_MARKER_RE = re.compile(r"(?:^|\n)\s*(?:[-*]|\d+[.)])\s*$")
 TRAILING_CLAUSE_RE = re.compile(
-    r"\\b(?:yang|dan|atau|dengan|untuk|karena|seperti|menjadi|adalah|"
+    r"\b(?:yang|dan|atau|dengan|untuk|karena|seperti|menjadi|adalah|"
     r"berupa|menggunakan|melalui|terdiri|termasuk|akan|dapat|bisa|serta|"
-    r"pada|dalam|sebagai|guna|agar|template)\\s*$",
+    r"pada|dalam|sebagai|guna|agar|template)\s*$",
     re.IGNORECASE,
 )
 
@@ -56,7 +56,7 @@ def is_obviously_incomplete(answer: str) -> bool:
     if last_line.endswith("```") or last_line.endswith("|"):
         return False
     # A heading cannot be the final content of a completed answer.
-    if re.match(r"^#{1,6}\\s+.+$", last_line):
+    if re.match(r"^#{1,6}\s+.+$", last_line):
         return True
     # A normal prose/list line without terminal punctuation may be cut off.
     if not re.search(r"[.!?…:;)]$", last_line):
