@@ -42,7 +42,7 @@ The defaults intentionally reuse these existing local data files:
 - `knowledge_sources/`
 - `latest_scene_facts.json`
 
-Do not delete these during the upgrade. Schema changes are additive. The `nusantara-test` project ID is kept as the default so the existing decisions/tasks from the previous working session remain available. Change the project ID only when starting a genuinely separate Blender project.
+Do not delete these during the upgrade. Schema changes are additive. The `nusantara-test` project ID remains the default to preserve the identity of the prior project. The currently audited SQLite file is valid but contains no saved snapshots, decisions, or tasks; restore available history through the explicit recovery workflow below. Change the project ID only when starting a genuinely separate Blender project.
 
 Memory startup now performs a read-only integrity/schema/project check before opening SQLite. If the configured database is missing or points to a different project, the Agent stops instead of silently creating an empty database. Creating a genuinely new database requires the explicit `memory-init --confirm-new` command, and it refuses to overwrite an existing file.
 
