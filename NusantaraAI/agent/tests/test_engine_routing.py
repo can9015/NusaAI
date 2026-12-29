@@ -107,10 +107,13 @@ class EngineRoutingTests(unittest.TestCase):
         self.assertIn("Collection adalah organisasi scene/datablock, bukan mekanisme optimasi render", SYSTEM_PROMPT)
         self.assertIn("Pisahkan zoning fungsional", SYSTEM_PROMPT)
 
-    def test_modeling_prompt_uses_flutter_scene_glb_as_project_export_context(self):
-        self.assertIn("Flutter Scene dan aset GLB", SYSTEM_PROMPT)
-        self.assertIn("Jangan menganggap fitur Unity/Unreal tersedia", SYSTEM_PROMPT)
-        self.assertIn("origin/pivot", SYSTEM_PROMPT)
+    def test_system_prompt_is_general_blender_brain_not_game_runtime_specific(self):
+        self.assertIn("asisten modeling 3D lokal untuk Blender", SYSTEM_PROMPT)
+        self.assertIn("Jangan mengarang nama API", SYSTEM_PROMPT)
+        self.assertIn("Bedakan pemeriksaan AST", SYSTEM_PROMPT)
+        self.assertNotIn("Flutter Scene", SYSTEM_PROMPT)
+        self.assertNotIn("LastLand", SYSTEM_PROMPT)
+        self.assertNotIn("Unity/Unreal", SYSTEM_PROMPT)
 
 
 if __name__ == "__main__":

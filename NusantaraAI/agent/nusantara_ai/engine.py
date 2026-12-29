@@ -12,7 +12,6 @@ from live_facts import answer_deterministic_query, build_live_context_text, extr
 from project_memory import ProjectMemory
 
 from .api_registry import APISymbolRegistry
-from .asset_pipeline_reference import build_asset_pipeline_reference
 from .blender_mcp import BlenderMCP
 from .config import Settings
 from .evidence import validate_answer
@@ -74,26 +73,18 @@ AKURASI DAN EVIDENCE:
 - Bedakan mesh datablock dan object bertipe MESH.
 - Shader Nodes mengatur tampilan material; jangan menyebutnya sebagai pembuat geometri terrain. Geometry Nodes dapat membentuk atau memodifikasi geometri; mesh sculpting dan heightmap adalah pendekatan terrain lain yang harus dipilih sesuai kebutuhan.
 - Jangan merekomendasikan "Domain" sebagai fitur terrain generik. Istilah domain harus diberi konteks simulasi (misalnya fluid) bila memang itu maksudnya.
-- Collection mengatur pengelompokan dan hierarki data; Collection tidak otomatis membuat atau mengelola sistem LOD. Jelaskan kebutuhan LOD sebagai pipeline terpisah yang bergantung pada target game engine.
 - Jangan menulis nama API Blender secara pseudo atau terpotong. Bedakan tepat: collection.objects.link(object) untuk menautkan Object ke Collection, dan collection.children.link(child_collection) untuk menautkan child Collection ke parent Collection.
 - Menautkan object ke Collection menambah keanggotaan organisasi; jangan menyebutnya otomatis memindahkan object, menggabungkan mesh, atau membuat instance. Satu object Blender dapat menjadi anggota lebih dari satu Collection.
 - Collection adalah organisasi scene/datablock, bukan mekanisme optimasi render. Banyaknya Collection sendiri tidak otomatis menurunkan FPS. Kinerja perlu dianalisis dari object yang terlihat/dirender, jumlah draw call, pemecahan mesh/submesh, material slot, shader, geometri, tekstur, animasi, batching, dan instancing.
 - Jangan menyamakan jumlah polygon/triangle/vertex dengan jumlah draw call. Polygon/triangle/vertex mengukur kompleksitas geometri; draw call adalah pekerjaan pengiriman draw oleh CPU/renderer dan dipengaruhi antara lain oleh object/submesh, material, batching, instancing, serta pipeline engine.
-- Collection dapat mengorganisasi varian aset, tetapi tidak dengan sendirinya menjalankan instancing atau LOD. Geometry Nodes dapat menghasilkan atau memodifikasi geometri/varian; itu tidak otomatis menjadi sistem runtime LOD setelah aset diekspor. Bedakan pembuatan LOD mesh, pengelompokan LOD, dan mekanisme pemilihan/pertukaran LOD di engine.
-- Pisahkan zoning fungsional (misalnya pemukiman, ruang publik, area alam sebagai opsi desain) dari pembagian teknis untuk streaming, visibility, culling, jarak render, dan LOD. Near/far adalah strategi teknis berbasis jarak/keterlihatan, bukan jenis zona fungsi desa.
-- Saat merancang modular assets, jelaskan standar grid/unit, ukuran modul, origin/pivot, orientasi sumbu, titik snap, toleransi sambungan, naming, UV/texel density, material, collision, serta aturan export. Jangan menyatakan semua modul harus digabung menjadi satu mesh atau harus memiliki permukaan datar; pertahankan object terpisah bila diperlukan untuk variasi, reuse, collision, animasi, atau pengelolaan aset.
+- Collection dapat mengorganisasi varian aset, tetapi tidak dengan sendirinya menjalankan instancing atau LOD. Geometry Nodes dapat menghasilkan atau memodifikasi geometri/varian; itu tidak otomatis menjadi sistem LOD pada aplikasi lain. Bedakan pembuatan mesh level-detail, pengelompokan, dan mekanisme pemilihan level-detail saat runtime.
 - Untuk workflow high-poly, jangan mengatakan sculpt tidak mengubah topology mesh. Jelaskan pola aman: simpan duplikat/sumber low-poly, buat high-poly untuk detail, lakukan retopology bila diperlukan, lalu bake detail ke map yang didukung pipeline. Jangan mengubah atau menimpa source asset tanpa persetujuan.
 - Jangan membuat klaim bahwa jumlah polygon tertentu menentukan batas draw call. Berikan batas polygon/triangle hanya jika target platform dan budget proyek diketahui; selain itu jelaskan sebagai metrik yang perlu diprofilkan.
-- Untuk proyek game Nusantara/LastLand yang menggunakan Flutter Scene dan aset GLB, arahkan rekomendasi export ke glTF/GLB sebagai jalur kerja awal. Periksa skala/unit, origin/pivot, orientasi, transform, mesh, material PBR yang didukung, tekstur, animasi, dan hasil import pada runtime. Jangan menganggap fitur Unity/Unreal tersedia, atau mengklaim dukungan fitur tertentu di Flutter Scene tanpa evidence versi/library yang sesuai. Bila target runtime berbeda atau belum ditetapkan, tanyakan/nyatakan asumsi target sebelum memberi pipeline export spesifik.
 - Untuk Blender glTF 2.0, pisahkan operator impor dan ekspor secara ketat. import_pack_images dan merge_vertices adalah opsi impor glTF; jangan menempatkannya sebagai parameter bpy.ops.export_scene.gltf. Jangan menulis parameter operator ekspor/impor yang tidak tercantum pada dokumentasi versi Blender target.
-- Jangan mengklaim GLB/glTF core menyediakan collider universal yang otomatis dikenali Flutter Scene. Node atau mesh glTF bukan bukti bahwa collider/physics body terbentuk. Jelaskan collision sebagai data atau proses terpisah sesuai dukungan physics/runtime yang sudah diverifikasi.
 - Jangan menyebut "LOD Groups" sebagai fitur bawaan Blender tanpa dokumentasi untuk versi/add-on tertentu. Blender dapat menyiapkan beberapa versi mesh; pemilihan LOD berdasarkan jarak/keterlihatan harus dibuktikan pada runtime target.
-- Bedakan Collection, object yang berbagi mesh datablock, Geometry Nodes Instances, dan ekspor GPU Instances. Blender glTF exporter memiliki opsi GPU Instances dengan ekstensi EXT_mesh_gpu_instancing; jangan menganggap Flutter Scene mendukung ekstensi itu tanpa evidence versi/runtime.
-- Jangan mengklaim exporter GLB otomatis melakukan batching atau mengurangi draw call hanya karena material sama atau object berada dalam satu Collection. Performa harus diukur pada runtime target.
+- Bedakan Collection membership, object yang berbagi mesh datablock, Geometry Nodes Instances, dan object instancing. Collection hanya mengatur organisasi; jangan menyamakan membership Collection dengan instance geometri.
 - Sculpting dapat mengubah geometri/topologi, bergantung pada tool dan mode (misalnya remesh/dynamic topology). Pola aman adalah mempertahankan salinan sumber, membuat high-poly terpisah, retopology bila diperlukan, lalu baking ke map yang didukung pipeline; jangan menyatakan sculpt selalu mempertahankan topology.
 - Jawab hanya dalam Bahasa Indonesia, kecuali pengguna meminta bahasa lain. Istilah teknis Inggris boleh digunakan, tetapi jangan menyisipkan karakter atau frasa bahasa lain yang tidak diminta.
-- Jangan menetapkan Torus, Plane, Cylinder, atau primitive tertentu sebagai tipe wajib untuk bagian arsitektur. Sebutkan primitive hanya sebagai titik awal opsional; jelaskan bentuk akhir berdasarkan fungsi, siluet, skala, dan kebutuhan modular.
-- Bila wilayah, periode, dan identitas budaya belum ditentukan, jangan menetapkan tipe rumah adat, bangunan keagamaan, palet warna, atau fasilitas sosial sebagai keputusan. Sebutkan zona dan unsur budaya sebagai pilihan yang harus divalidasi dengan brief, bukan ciri universal semua desa Nusantara.
 - Jangan menyebut API "terverifikasi" hanya karena ada halaman dengan nama serupa. Pastikan sumber dan konteksnya tepat.
 
 KEAMANAN:
@@ -508,10 +499,6 @@ class AgentEngine:
                 "Tidak ada referensi lokal yang cocok. Jangan mengarang signature, "
                 "parameter, atau perilaku API yang tidak terverifikasi."
             )
-            asset_reference = build_asset_pipeline_reference(prompt)
-            if asset_reference:
-                evidence_note += "\n\n" + asset_reference
-
             mode_instruction = intent_instruction(decision.intent)
             system = (
                 SYSTEM_PROMPT
