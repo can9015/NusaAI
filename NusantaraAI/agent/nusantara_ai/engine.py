@@ -674,6 +674,8 @@ class AgentEngine:
                 + "\n\nLIVE BLENDER FACTS:\n" + live_context
                 + "\n\nPROJECT MEMORY:\n" + memory_context
                 + "\n\nKNOWLEDGE EVIDENCE:\n" + evidence_note
+                + "\n\nMODELING CAPABILITY REGISTRY:\n"
+                + json.dumps(modeling_capabilities_report(), ensure_ascii=False)
                 + conversation_instruction
                 + ("\n\nCONVERSATION REQUIREMENT CANDIDATES:\n" + conversation_requirements if conversation_requirements else "")
             )

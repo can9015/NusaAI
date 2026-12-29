@@ -263,10 +263,17 @@ class ConversationStateStore:
         if not order:
             return []
 
-        recent_ids = set(order[-recent_exchanges:])
+        max_exchange_slots = max(1, max_messages // 2)
+        # Reserve at least one exchange slot for older, query-relevant context.
+        # This prevents the newest turns from evicting the original specification.
+        if len(order) > max_exchange_slots:
+            recent_count = min(recent_exchanges, max(1, max_exchange_slots - 1))
+        else:
+            recent_count = min(recent_exchanges, max_exchange_slots, len(order))
+        recent_ids = set(order[-recent_count:])
         query_tokens = _tokens(query)
         ranked: list[tuple[float, str]] = []
-        older_ids = order[:-recent_exchanges] if len(order) > recent_exchanges else []
+        older_ids = order[:-recent_count] if len(order) > recent_count else []
         for index, key in enumerate(older_ids):
             user_text = " ".join(
                 item["content"] for item in exchanges[key] if item["role"] == "user"
@@ -276,8 +283,10 @@ class ConversationStateStore:
                 recency = index / max(1, len(order))
                 ranked.append((overlap + recency * 0.05, key))
         ranked.sort(reverse=True)
+        relevant_budget = min(relevant_exchanges, max(0, max_exchange_slots - recent_count))
+        relevant_ids = [key for _, key in ranked[:relevant_budget]]
         selected = set(recent_ids)
-        selected.update(key for _, key in ranked[:relevant_exchanges])
+        selected.update(relevant_ids)
 
         def materialize() -> list[dict[str, str]]:
             return [
@@ -291,16 +300,23 @@ class ConversationStateStore:
             len(messages) > max_messages
             or sum(len(item["content"]) for item in messages) > max_chars
         ):
-            oldest_optional = next(
-                (key for key in order if key in selected and key not in recent_ids),
+            # Preserve the most recent exchange and retain relevant older context
+            # while there are less-relevant recent exchanges available to evict.
+            removable_recent = next(
+                (
+                    key for key in order
+                    if key in selected and key in recent_ids and key != order[-1]
+                ),
                 None,
             )
-            oldest = oldest_optional or next(
-                (key for key in order if key in selected), None
+            removable_relevant = next(
+                (key for key in order if key in selected and key in relevant_ids),
+                None,
             )
-            if oldest is None:
+            removable = removable_recent or removable_relevant
+            if removable is None:
                 break
-            selected.remove(oldest)
+            selected.remove(removable)
             messages = materialize()
         return messages[-max_messages:]
 
