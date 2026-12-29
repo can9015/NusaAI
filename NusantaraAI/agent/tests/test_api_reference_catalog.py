@@ -12,12 +12,14 @@ class FakeKnowledge:
             "mesh.from_pydata": "bpy.types.Mesh.html",
             "bpy.data.objects.new": "bpy.types.BlendDataObjects.html",
             "collection.objects.link": "bpy.types.CollectionObjects.html",
+            "collection.children.link": "bpy.types.CollectionChildren.html",
         }
         self.fragments = {
             "bpy.data.meshes.new": "new(name)",
             "mesh.from_pydata": "from_pydata(vertices, edges, faces, shade_flat=True)",
             "bpy.data.objects.new": "new(name, object_data)",
             "collection.objects.link": "link(object)",
+            "collection.children.link": "link(child)",
         }
 
     def search(self, symbol, top_k=8, version=None):
@@ -26,7 +28,7 @@ class FakeKnowledge:
         if symbol not in self.paths:
             return []
         return [{
-            "id": 123 + FLOW_ORDER.index(symbol),
+            "id": 123 + list(API_ENTRIES).index(symbol),
             "source_path": "D:/docs/" + self.paths[symbol],
             "content": self.fragments[symbol],
             "line_start": 10,
@@ -71,6 +73,23 @@ class ApiReferenceCatalogTests(unittest.TestCase):
         self.assertIn("KB row id=124", answer)
         self.assertIn("KB row id=125", answer)
         self.assertIn("KB row id=126", answer)
+
+    def test_collection_children_and_object_links_are_compared_by_target_type(self):
+        answer = answer_verified_api_query(
+            "Bandingkan Collection.children.link dan CollectionObjects.link kapan digunakan.",
+            FakeKnowledge(),
+        )
+        self.assertIn("Collection sebagai anak", answer)
+        self.assertIn("Object", answer)
+        self.assertIn("parent_collection.children.link(child_collection)", answer)
+        self.assertIn("target_collection.objects.link(obj)", answer)
+        self.assertIn("bpy.types.CollectionChildren.html", answer)
+        self.assertIn("bpy.types.CollectionObjects.html", answer)
+
+    def test_collection_objects_alias_does_not_match_collection_children_api(self):
+        answer = answer_verified_api_query("CollectionChildren.link")
+        self.assertIn("collection.children.link(child)", answer)
+        self.assertNotIn("collection.objects.link(object)", answer)
 
     def test_wrong_local_page_is_not_cited(self):
         class WrongKnowledge:
