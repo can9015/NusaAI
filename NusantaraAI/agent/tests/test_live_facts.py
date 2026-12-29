@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from live_facts import (
     answer_deterministic_query,
     extract_live_facts,
+    format_live_object_detail,
     parse_mcp_result,
 )
 
@@ -63,6 +64,14 @@ class LiveFactsTests(unittest.TestCase):
         self.assertEqual(facts["object_type_counts"], {"CAMERA": 1, "LIGHT": 1, "MESH": 1})
         self.assertEqual(facts["selected_object_names"], ["AI_Test_Foundation"])
         self.assertEqual(facts["selected_object_count"], 1)
+        self.assertEqual(
+            facts["objects"][0]["collections"],
+            ["Scene Collection / AI_QWEN_TEST"],
+        )
+        self.assertEqual(
+            facts["collections_in_hierarchy"],
+            ["Scene Collection", "AI_QWEN_TEST", "Collection"],
+        )
         self.assertEqual(facts["datablock_counts"]["meshes"], 2)
         self.assertNotEqual(facts["datablock_counts"]["meshes"], facts["object_type_counts"]["MESH"])
 
@@ -80,6 +89,80 @@ class LiveFactsTests(unittest.TestCase):
         file_answer = answer_deterministic_query("Informasi file Blender yang sedang terbuka", facts, memory, "test")
         self.assertIn("Is saved: False", file_answer)
         self.assertIn("Is dirty: True", file_answer)
+
+    def test_collection_hierarchy_and_membership_are_deterministic(self):
+        facts = extract_live_facts(self.payloads)
+        memory = FakeMemory()
+
+        hierarchy = answer_deterministic_query(
+            "Tampilkan struktur Collection yang ada di scene Blender saat ini.",
+            facts, memory, "test",
+        )
+        self.assertIn("Scene Collection", hierarchy)
+        self.assertIn("AI_QWEN_TEST", hierarchy)
+        self.assertIn("AI_Test_Foundation | MESH", hierarchy)
+
+        members = answer_deterministic_query(
+            "Object apa saja di Collection AI_QWEN_TEST?",
+            facts, memory, "test",
+        )
+        self.assertIn("AI_Test_Foundation | MESH", members)
+        self.assertNotIn("Camera", members)
+
+        object_membership = answer_deterministic_query(
+            "Collection tempat AI_Test_Foundation berada?",
+            facts, memory, "test",
+        )
+        self.assertIn("Scene Collection / AI_QWEN_TEST", object_membership)
+
+    def test_collection_placeholder_is_not_treated_as_a_real_collection(self):
+        facts = extract_live_facts(self.payloads)
+        answer = answer_deterministic_query(
+            "Object apa saja di Collection NAMA_COLLECTION?",
+            facts, FakeMemory(), "test",
+        )
+        self.assertIn("masih merupakan placeholder", answer)
+        self.assertNotIn("Camera | CAMERA", answer)
+
+    def test_collection_hierarchy_is_not_inferred_from_datablock_count(self):
+        payloads = {
+            "get_objects_summary": {
+                "objects": [{"name": "Cube", "type": "MESH"}],
+            },
+            "get_blendfile_summary_datablocks": {
+                "datablock_counts": {"collections": 1},
+            },
+            "get_blendfile_summary_path_info": {},
+        }
+        facts = extract_live_facts(payloads)
+        answer = answer_deterministic_query(
+            "Tampilkan hierarki Collection yang ada di scene Blender saat ini.",
+            facts, FakeMemory(), "test",
+        )
+        answer_lower = answer.lower()
+        self.assertIn("hierarki dan keanggotaan collection tidak tersedia", answer_lower)
+        self.assertIn("1 datablock collection", answer_lower)
+        self.assertIn("bukan bukti bahwa collection kosong", answer_lower)
+
+    def test_object_detail_formatter_only_displays_reported_properties(self):
+        detail = {
+            "name": "Cube",
+            "type": "MESH",
+            "location": [1.0, 2.0, 3.0],
+            "rotation": [0.0, 0.0, 0.0],
+            "scale": [1.0, 1.0, 1.0],
+            "dimensions": [2.0, 2.0, 2.0],
+            "materials": ["Concrete"],
+            "modifiers": [{"name": "Bevel", "type": "BEVEL"}],
+        }
+        answer = format_live_object_detail(detail, "Cube", "Tampilkan dimensi dan material Cube")
+        self.assertIn("Dimensions (nilai dari MCP): [2.0, 2.0, 2.0]", answer)
+        self.assertIn("Material: [\"Concrete\"]", answer)
+        self.assertNotIn("Statistik mesh:", answer)
+
+        missing = format_live_object_detail({"name": "Cube", "type": "MESH"}, "Cube", "Tampilkan material Cube")
+        self.assertIn("Material", missing)
+        self.assertIn("tidak dilaporkan MCP", missing)
 
     def test_memory_answers_are_sqlite_based(self):
         facts = extract_live_facts(self.payloads)
