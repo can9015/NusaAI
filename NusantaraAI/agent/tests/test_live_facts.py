@@ -160,9 +160,16 @@ class LiveFactsTests(unittest.TestCase):
         self.assertIn("Material: [\"Concrete\"]", answer)
         self.assertNotIn("Statistik mesh:", answer)
 
+        scale_answer = format_live_object_detail(detail, "Cube", "Tampilkan skala Cube")
+        self.assertIn("Scale: [1.0, 1.0, 1.0]", scale_answer)
+
         missing = format_live_object_detail({"name": "Cube", "type": "MESH"}, "Cube", "Tampilkan material Cube")
         self.assertIn("Material", missing)
         self.assertIn("tidak dilaporkan MCP", missing)
+
+        missing_scale = format_live_object_detail({"name": "Cube", "type": "MESH"}, "Cube", "Tampilkan skala Cube")
+        self.assertIn("Scale", missing_scale)
+        self.assertIn("tidak dilaporkan MCP", missing_scale)
 
     def test_memory_answers_are_sqlite_based(self):
         facts = extract_live_facts(self.payloads)

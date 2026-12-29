@@ -127,6 +127,14 @@ class IntentRouterTests(unittest.TestCase):
             "Object apa saja yang berada di Collection Collection?",
             "Tampilkan dimensi, lokasi, material, dan modifier pada Cube berdasarkan data live Blender MCP.",
             "Tampilkan lokasi Cube berdasarkan pembacaan live Blender MCP saat ini.",
+            "Tampilkan rotasi Cube berdasarkan pembacaan live Blender MCP saat ini.",
+            "Tampilkan skala Cube berdasarkan pembacaan live Blender MCP saat ini.",
+            "Tampilkan transformasi Cube berdasarkan pembacaan live Blender MCP saat ini.",
+            "Tampilkan rotasi Cube.",
+            "Tampilkan skala Cube.",
+            "Tampilkan transformasi Cube.",
+            "Tampilkan rotation Cube.",
+            "Tampilkan scale Cube.",
             "Apakah detail Cube di atas berasal dari Blender MCP saat ini atau snapshot historis?",
         )
         for prompt in prompts:
@@ -138,6 +146,12 @@ class IntentRouterTests(unittest.TestCase):
 
     def test_conceptual_collection_and_material_questions_stay_discussion(self):
         prompt = "Jelaskan konsep Collection dan material di Blender."
+        decision = classify_intent(prompt)
+        self.assertEqual(decision.intent, Intent.DISCUSSION)
+        self.assertFalse(needs_live_facts(prompt, decision))
+
+    def test_conceptual_rotation_and_scale_questions_stay_discussion(self):
+        prompt = "Jelaskan konsep rotasi dan skala object di Blender."
         decision = classify_intent(prompt)
         self.assertEqual(decision.intent, Intent.DISCUSSION)
         self.assertFalse(needs_live_facts(prompt, decision))
