@@ -35,6 +35,18 @@ class ConversationStateTests(unittest.TestCase):
             store.append_exchange("Jelaskan konsep material Blender.", "Gunakan warna merah pada object.")
             self.assertNotIn("Gunakan warna merah", store.build_requirements_context())
 
+    def test_conceptual_question_is_not_saved_as_requirement(self):
+        with tempfile.TemporaryDirectory() as temp:
+            store = ConversationStateStore(Path(temp) / "state.sqlite3", "p1", "thread1")
+            store.append_exchange("Jelaskan konsep material Blender.", "Material mengatur tampilan surface.")
+            self.assertEqual(store.build_requirements_context(), "")
+
+    def test_material_instruction_is_saved_as_requirement(self):
+        with tempfile.TemporaryDirectory() as temp:
+            store = ConversationStateStore(Path(temp) / "state.sqlite3", "p1", "thread1")
+            store.append_exchange("Gunakan material kayu untuk atap rumah.", "Dicatat.")
+            self.assertIn("material kayu", store.build_requirements_context())
+
     def test_conversation_threads_are_isolated(self):
         with tempfile.TemporaryDirectory() as temp:
             db = Path(temp) / "state.sqlite3"
@@ -77,7 +89,7 @@ class ConversationStateTests(unittest.TestCase):
                     "Penjelasan konseptual yang tidak mengubah spesifikasi.",
                 )
             messages = store.build_messages("ubah atap rumah kepala desa tadi")
-            requirements = store.build_requirements_context()
+            requirements = store.build_requirements_context("ubah atap rumah kepala desa tadi")
             self.assertTrue(any("Rumah kepala desa" in item["content"] for item in messages))
             self.assertIn("Jangan ubah ukuran rumah.", requirements)
 

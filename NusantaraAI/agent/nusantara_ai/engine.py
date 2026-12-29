@@ -651,7 +651,7 @@ class AgentEngine:
             store = getattr(self, "conversation_store", None)
             if store is not None:
                 try:
-                    conversation_requirements = store.build_requirements_context(max_chars=2200)
+                    conversation_requirements = store.build_requirements_context(prompt, max_chars=2200)
                     conversation_history = store.build_messages(
                         prompt,
                         max_messages=10,

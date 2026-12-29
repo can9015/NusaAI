@@ -17,6 +17,12 @@ _STOPWORDS = {
     "bagaimana", "apa", "apakah", "saat", "tadi", "tersebut", "di", "ke",
     "dalam", "agar", "jadi", "lebih", "sudah", "belum", "dapat", "harus",
 }
+_NON_REQUIREMENT_PREFIX = re.compile(
+    r"^(?:(?:tolong|mohon|coba)\\s+)*(?:apa|apakah|mengapa|kenapa|bagaimana|"
+    r"jelaskan|terangkan|uraikan|diskusi(?:kan)?|bahas|tampilkan|tunjukkan|"
+    r"perlihatkan|cari|temukan|identifikasi|audit|periksa|cek|baca|laporkan)\\b",
+    re.IGNORECASE,
+)
 _REQUIREMENT_CUES = re.compile(
     r"\b(?:jangan|tidak boleh|pertahankan|tetap|wajib|harus|gunakan|pakai|"
     r"berukuran|ukuran|dimensi|lebar|tinggi|panjang|diameter|radius|jumlah|lantai|"
@@ -174,7 +180,11 @@ class ConversationStateStore:
         statements: list[str] = []
         for raw in re.split(r"[\r\n]+|(?<=[.!?])\s+", prompt):
             statement = " ".join(raw.strip().split())
-            if statement and len(statement) <= 600 and _REQUIREMENT_CUES.search(statement):
+            if not statement or len(statement) > 600:
+                continue
+            if statement.endswith("?") or _NON_REQUIREMENT_PREFIX.match(statement):
+                continue
+            if _REQUIREMENT_CUES.search(statement):
                 statements.append(statement)
         return list(dict.fromkeys(statements))
 
@@ -320,27 +330,56 @@ class ConversationStateStore:
             messages = materialize()
         return messages[-max_messages:]
 
-    def build_requirements_context(self, *, max_chars: int = 2200, limit: int = 30) -> str:
+    def build_requirements_context(
+        self,
+        query: str | None = None,
+        *,
+        max_chars: int = 2200,
+        limit: int = 30,
+    ) -> str:
         limit = max(1, min(int(limit), 100))
         with self._db() as conn:
             rows = conn.execute(
                 """
-                SELECT statement FROM conversation_requirements
+                SELECT id, statement FROM conversation_requirements
                 WHERE project_id=? AND conversation_id=?
                 ORDER BY id DESC LIMIT ?
                 """,
-                (self.project_id, self.conversation_id, limit),
+                (self.project_id, self.conversation_id, max(limit, 100 if query else limit)),
             ).fetchall()
         if not rows:
             return ""
+
+        if query and _tokens(query):
+            query_tokens = _tokens(query)
+            ranked: list[tuple[float, sqlite3.Row]] = []
+            global_constraints: list[sqlite3.Row] = []
+            newest_id = int(rows[0]["id"])
+            for row in rows:
+                statement = str(row["statement"])
+                statement_tokens = _tokens(statement)
+                overlap = len(query_tokens & statement_tokens)
+                recency = int(row["id"]) / max(1, newest_id)
+                if overlap:
+                    ranked.append((overlap + recency * 0.05, row))
+                if re.search(r"\b(?:jangan|tidak boleh|wajib|dilarang)\b", statement, re.IGNORECASE):
+                    global_constraints.append(row)
+            ranked.sort(key=lambda item: item[0], reverse=True)
+            selected_by_id = {int(row["id"]): row for _, row in ranked[:limit]}
+            for row in global_constraints[:5]:
+                selected_by_id[int(row["id"])] = row
+            selected = sorted(selected_by_id.values(), key=lambda row: int(row["id"]))
+        else:
+            selected = list(reversed(rows[-limit:]))
+
         lines = [
             "[USER REQUIREMENT CANDIDATES — VERBATIM, NOT LIVE SCENE FACTS]",
-            "Pernyataan berikut dikutip dari pesan pengguna sebelumnya. Ini kandidat batasan/keinginan, "
-            "bukan keputusan yang telah dikonfirmasi dan bukan bukti kondisi Blender. "
+            "Kutipan berikut berasal dari pesan pengguna dan dipilih berdasarkan relevansi/recency. "
+            "Ini kandidat batasan, bukan keputusan yang telah dikonfirmasi atau bukti kondisi Blender. "
             "Perhatikan koreksi terbaru; jika ada konflik yang tidak jelas, tanyakan pengguna.",
         ]
         used = sum(len(line) for line in lines)
-        for row in reversed(rows):
+        for row in selected:
             line = f'- "{row["statement"]}"'
             if used + len(line) + 1 <= max_chars:
                 lines.append(line)
