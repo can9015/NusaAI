@@ -43,3 +43,8 @@ The offline suite is necessary but insufficient. Final readiness also requires:
 - live Blender MCP inspection including object transforms and Collection relationships;
 - approved execution in a disposable test scene;
 - post-execution verification and visual review in Blender.
+
+
+## Readiness meaning
+
+A successful cognitive-audit means only that the deterministic offline suite passed. It does not mean the complete agent is ready for UI. The report therefore emits offline_suite_passed separately from ready_for_ui and lists each of the seven development phases with evidence and remaining blockers. UI readiness remains false until local Qwen, live Blender MCP, expanded modeling operations, semantic retrieval quality, approved execution, and visual review are completed.

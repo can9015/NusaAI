@@ -127,7 +127,7 @@ def cmd_memory_audit(settings: Settings) -> int:
 def cmd_cognitive_audit() -> int:
     report = run_cognitive_evaluation()
     _print(report)
-    return 0 if report.get("ready") else 2
+    return 0 if report.get("offline_suite_passed") else 2
 
 
 def cmd_memory_init(args: argparse.Namespace, settings: Settings) -> int:

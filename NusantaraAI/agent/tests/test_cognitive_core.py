@@ -52,7 +52,10 @@ class CognitiveCoreTests(unittest.TestCase):
 
     def test_offline_evaluation_passes_and_reports_runtime_gaps(self):
         report = run_cognitive_evaluation()
-        self.assertTrue(report["ready"], report["checks"])
+        self.assertTrue(report["offline_suite_passed"], report["checks"])
+        self.assertFalse(report["ready_for_ui"])
+        self.assertEqual(len(report["readiness_by_phase"]), 7)
+        self.assertTrue(report["readiness_blockers"])
         self.assertEqual(report["failed"], 0)
         self.assertGreaterEqual(report["total"], 15)
         self.assertTrue(report["not_run"])
