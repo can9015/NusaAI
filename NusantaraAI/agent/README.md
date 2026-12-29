@@ -44,6 +44,52 @@ The defaults intentionally reuse these existing local data files:
 
 Do not delete these during the upgrade. Schema changes are additive. The `nusantara-test` project ID is kept as the default so the existing decisions/tasks from the previous working session remain available. Change the project ID only when starting a genuinely separate Blender project.
 
+Memory startup now performs a read-only integrity/schema/project check before opening SQLite. If the configured database is missing or points to a different project, the Agent stops instead of silently creating an empty database. Creating a genuinely new database requires the explicit `memory-init --confirm-new` command, and it refuses to overwrite an existing file.
+
+## Memory audit and recovery
+
+Run a read-only audit first:
+
+```powershell
+uv run nusantara-ai memory-audit
+```
+
+The historic snapshot from the previous Git foundation can be extracted without changing its original bytes. Run this from the Agent folder:
+
+```powershell
+Set-Location -LiteralPath 'D:\Webserver\AIProjects\NusantaraAI\agent'
+
+@'
+import subprocess
+from pathlib import Path
+
+repo = Path(r"D:\Webserver\AIProjects")
+commit = "f47e7386bb1da14588bcc27d63751b83dc2590bf"
+git_path = "NusantaraAI/agent/latest_scene_facts.json"
+result = subprocess.run(
+    ["git", "show", f"{commit}:{git_path}"],
+    cwd=repo,
+    capture_output=True,
+    check=True,
+)
+destination = Path("recovery") / "latest_scene_facts.json"
+destination.parent.mkdir(parents=True, exist_ok=True)
+destination.write_bytes(result.stdout)
+print(f"Recovered {len(result.stdout):,} bytes to {destination.resolve()}")
+'@ | uv run python -
+```
+
+Both recovery commands are dry-run by default. Inspect the project ID, source ref, hash, timestamps, decision status and task descriptions before committing an import:
+
+```powershell
+uv run nusantara-ai memory-import-snapshot --path .\recovery\latest_scene_facts.json --source-ref "git:can9015/NusaAI@f47e7386bb1da14588bcc27d63751b83dc2590bf:NusantaraAI/agent/latest_scene_facts.json"
+uv run nusantara-ai memory-import-manifest --path .\recovery\legacy_memory_manifest.json
+```
+
+After reviewing the dry-run output, add `--confirm` to each command to perform the import. Each confirmed import first creates a consistent SQLite backup under `runtime\backups\`. Imports are idempotent for the same source reference and file hash. A recovered snapshot retains its original capture timestamp and is explicitly labeled historical; it never overrides current Blender MCP live facts. Recovered decisions/tasks retain import provenance. The access-route task is restored with its known title only; its missing technical details must be planned again before execution.
+
+Only use `memory-init --confirm-new` when intentionally starting a genuinely new project and the configured database file does not exist. Never use it to repair, replace, or bypass an existing memory database.
+
 ## Install / update
 
 Open a PowerShell terminal in this folder (`NusantaraAI\agent`):
