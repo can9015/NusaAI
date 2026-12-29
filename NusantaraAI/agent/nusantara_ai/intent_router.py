@@ -97,10 +97,20 @@ LIVE_FACT_CUES = (
     "jenis masing-masing object", "jenis masing masing object",
     "jumlah keseluruhan object", "jumlah keseluruhan objek",
     "hasil pembacaan blender mcp", "mcp bukan snapshot",
+    "hierarki collection", "struktur collection", "daftar collection",
+    "collection yang ada di scene", "collection di scene",
+    "object dalam collection", "objek dalam collection",
+    "anggota collection", "isi collection", "collection dari object",
+    "collection dari objek", "detail object", "detail objek",
+    "rincian object", "rincian objek", "material pada object",
+    "material pada objek", "modifier pada object", "modifier pada objek",
 )
 LIVE_FACT_TERMS = (
     "dimensi", "ukuran", "posisi", "transformasi", "collection",
     "koleksi", "terpilih", "selected", "aktif", "active",
+    "detail", "rincian", "properti", "material", "modifier",
+    "mesh", "topologi", "vertex", "polygon", "parent",
+    "visibility", "visible",
 )
 
 
