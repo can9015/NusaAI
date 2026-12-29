@@ -499,7 +499,7 @@ def format_live_object_detail(detail: dict[str, Any], object_name: str, user_tex
     if missing:
         lines.append("Properti yang diminta tetapi tidak dilaporkan MCP: " + ", ".join(missing) + ".")
     lines.append("Catatan: hanya nilai yang dikembalikan tool live yang ditampilkan; tidak ada properti yang diperkirakan.")
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def _format_saved_task_lookup(user_text: str, memory: Any, project_id: str) -> str:
