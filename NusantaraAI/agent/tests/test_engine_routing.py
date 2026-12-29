@@ -1,6 +1,6 @@
 import unittest
 
-from nusantara_ai.engine import AgentEngine
+from nusantara_ai.engine import AgentEngine, SYSTEM_PROMPT
 from nusantara_ai.intent_router import Intent, classify_intent
 
 
@@ -101,6 +101,16 @@ class EngineRoutingTests(unittest.TestCase):
     def test_ambiguous_request_defaults_to_discussion(self):
         decision = classify_intent("Kita sedang membahas struktur mesh dan vertex.")
         self.assertEqual(decision.intent, Intent.DISCUSSION)
+
+    def test_modeling_prompt_guards_separate_geometry_draw_calls_and_collections(self):
+        self.assertIn("Jangan menyamakan jumlah polygon/triangle/vertex dengan jumlah draw call", SYSTEM_PROMPT)
+        self.assertIn("Collection adalah organisasi scene/datablock, bukan mekanisme optimasi render", SYSTEM_PROMPT)
+        self.assertIn("Pisahkan zoning fungsional", SYSTEM_PROMPT)
+
+    def test_modeling_prompt_uses_flutter_scene_glb_as_project_export_context(self):
+        self.assertIn("Flutter Scene dan aset GLB", SYSTEM_PROMPT)
+        self.assertIn("Jangan menganggap fitur Unity/Unreal tersedia", SYSTEM_PROMPT)
+        self.assertIn("origin/pivot", SYSTEM_PROMPT)
 
 
 if __name__ == "__main__":
