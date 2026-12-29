@@ -111,6 +111,10 @@ class RetrievalTests(unittest.TestCase):
                 "scene, GLB, export, import, runtime and texture many times.",
                 encoding="utf-8",
             )
+            (docs / "import_scene.md").write_text(
+                "# Import Scene Operators\n\nBlender glTF importer options for reading a GLB into Blender.",
+                encoding="utf-8",
+            )
             (docs / "genindex-all.html").write_text(
                 "<html><head><title>Index</title></head><body><h1>Index</h1>"
                 "GLB glTF export scene import runtime collision material</body></html>",
@@ -125,6 +129,7 @@ class RetrievalTests(unittest.TestCase):
             titles = [str(hit["source_title"]).casefold() for hit in hits]
             self.assertTrue(any("export scene" in title for title in titles))
             self.assertFalse(any("fluiddomain" in title for title in titles))
+            self.assertFalse(any("import scene operators" in title for title in titles))
             self.assertFalse(any("index" == title for title in titles))
 
 

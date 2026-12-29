@@ -66,6 +66,36 @@ def _is_generic_index_source(item: dict[str, Any]) -> bool:
     )
 
 
+
+def _is_wrong_context_source(item: dict[str, Any], query: str) -> bool:
+    """Reject pages whose title matches incidental vocabulary but wrong task context."""
+    path = str(item.get("source_path", "")).replace("\\", "/").casefold()
+    title = str(item.get("source_title", "")).casefold()
+    identity = path + " " + title
+    lowered = query.casefold()
+
+    asks_fluid = bool(re.search(
+        r"\b(?:fluid|smoke|gas simulation|liquid simulation|fluid domain)\b", lowered
+    ))
+    is_fluid_settings = "fluiddomainsettings" in identity or "fluid_domain" in identity
+    if is_fluid_settings and not asks_fluid:
+        return True
+
+    asks_flutter_scene = "flutter scene" in lowered or "flutter_scene" in lowered
+    is_blender_gltf_importer = (
+        "bpy.ops.import_scene" in identity
+        or "import_scene.gltf" in identity
+        or "import scene operators" in title
+    )
+    asks_import_into_blender = bool(
+        re.search(r"(?:import|impor|masukkan|buka).{0,35}(?:ke|into|di)\s+blender", lowered)
+        or "blender gltf importer" in lowered
+    )
+    if asks_flutter_scene and is_blender_gltf_importer and not asks_import_into_blender:
+        return True
+    return False
+
+
 def _cosine(left: list[float], right: list[float]) -> float:
     if len(left) != len(right) or not left:
         return -1.0
@@ -208,6 +238,8 @@ class HybridRetriever:
         concepts = _query_concepts(query)
         relevant: list[dict[str, Any]] = []
         for item in results:
+            if _is_wrong_context_source(item, query):
+                continue
             if item.get("match_kind") == "official_api_class_page":
                 relevant.append(item)
                 continue

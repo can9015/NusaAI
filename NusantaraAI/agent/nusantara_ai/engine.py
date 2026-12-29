@@ -12,6 +12,7 @@ from live_facts import answer_deterministic_query, build_live_context_text, extr
 from project_memory import ProjectMemory
 
 from .api_registry import APISymbolRegistry
+from .asset_pipeline_reference import build_asset_pipeline_reference
 from .blender_mcp import BlenderMCP
 from .config import Settings
 from .evidence import validate_answer
@@ -40,6 +41,7 @@ from .response_guard import (
     strip_unverified_scene_state_claims,
     strip_misassigned_gltf_import_options,
     strip_unrequested_cjk_text,
+    normalize_asset_pipeline_claims,
 )
 
 
@@ -506,6 +508,9 @@ class AgentEngine:
                 "Tidak ada referensi lokal yang cocok. Jangan mengarang signature, "
                 "parameter, atau perilaku API yang tidak terverifikasi."
             )
+            asset_reference = build_asset_pipeline_reference(prompt)
+            if asset_reference:
+                evidence_note += "\n\n" + asset_reference
 
             mode_instruction = intent_instruction(decision.intent)
             system = (
@@ -604,6 +609,7 @@ class AgentEngine:
                 answer, live_facts_read=read_live
             )
             answer, removed_misassigned_gltf_options = strip_misassigned_gltf_import_options(answer)
+            answer, corrected_asset_pipeline_claims = normalize_asset_pipeline_claims(answer)
             answer, removed_unrequested_cjk = strip_unrequested_cjk_text(prompt, answer)
 
             if decision.intent is Intent.RESEARCH:
@@ -639,6 +645,12 @@ class AgentEngine:
                 answer += (
                     "\n\n[OUTPUT GUARD] Klaim parameter impor glTF yang ditempatkan pada operator ekspor ditahan. "
                     "Periksa operator impor dan ekspor secara terpisah pada dokumentasi Blender versi target."
+                )
+            if corrected_asset_pipeline_claims:
+                answer += (
+                    "\n\n[OUTPUT GUARD] "
+                    + str(corrected_asset_pipeline_claims)
+                    + " klaim pipeline aset yang dikenal dikoreksi. Guard ini tidak memverifikasi seluruh jawaban."
                 )
             if removed_unrequested_cjk:
                 answer += (

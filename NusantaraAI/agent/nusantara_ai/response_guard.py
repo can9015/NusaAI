@@ -152,6 +152,84 @@ def strip_unrequested_python_blocks(prompt: str, answer: str) -> tuple[str, int]
     return cleaned, count
 
 
+
+def normalize_asset_pipeline_claims(answer: str) -> tuple[str, int]:
+    """Correct a few recurring, objectively false asset-pipeline claims.
+
+    This is a narrow response guard, not a proof that the rest of an answer is correct.
+    """
+    corrected = answer
+    changed_total = 0
+    rules = (
+        (
+            re.compile(
+                r"[^.!?\\n]*(?:automatic batching|batching otomatis)[^.!?\\n]*"
+                r"(?:glb|gltf|ekspor|export)[^.!?\\n]*[.!?]?",
+                re.IGNORECASE,
+            ),
+            "Ekspor GLB/glTF bukan automatic batching dan tidak menjamin satu draw call. "
+            "Blender 5.3 memiliki opsi GPU Instances untuk EXT_mesh_gpu_instancing pada objek yang memenuhi syarat; "
+            "fitur itu adalah jalur instancing, bukan batching draw-call. Ukur hasilnya di runtime target.",
+        ),
+        (
+            re.compile(
+                r"[^.!?\\n]*(?:Blender[^.!?\\n]*LOD Groups|LOD Groups[^.!?\\n]*Blender)"
+                r"[^.!?\\n]*[.!?]?",
+                re.IGNORECASE,
+            ),
+            "Jangan mengasumsikan Blender memiliki LOD Groups bawaan atau menjalankan pergantian LOD runtime. "
+            "Siapkan varian mesh LOD secara eksplisit; pemilihan dan pergantiannya harus ditangani sistem "
+            "runtime atau add-on yang dipilih dan diuji.",
+        ),
+        (
+            re.compile(
+                r"[^.!?\\n]*(?:sculpting|sculpt)[^.!?\\n]*"
+                r"(?:tidak mengubah|tidak merubah|does not change)[^.!?\\n]*topolog(?:i|y)[^.!?\\n]*[.!?]?",
+                re.IGNORECASE,
+            ),
+            "Sculpting dapat mengubah geometri dan topology. Pertahankan source low-poly, kerjakan high-poly pada "
+            "duplikat, lakukan retopology bila diperlukan, lalu bake detail ke aset produksi.",
+        ),
+        (
+            re.compile(
+                r"[^.!?\\n]*instancing[^.!?\\n]*(?:satu|one)\\s+(?:buah\\s+)?draw call[^.!?\\n]*[.!?]?",
+                re.IGNORECASE,
+            ),
+            "Instancing dapat mengurangi overhead untuk banyak object serupa, tetapi tidak menjamin satu draw call. "
+            "Jumlah aktual bergantung pada material, submesh, pass, transparansi, dan implementasi renderer.",
+        ),
+        (
+            re.compile(
+                r"[^.!?\\n]*collision[^.!?\\n]*(?:dikenali oleh engine|engine[^.!?\\n]*(?:mengenali|recognizes|recognises)|"
+                r"otomatis menjadi collider|automatically becomes a collider)[^.!?\\n]*[.!?]?",
+                re.IGNORECASE,
+            ),
+            "Mesh atau metadata collision di GLB tidak otomatis menjadi Collider/RigidBody aktif. "
+            "Geometri collision perlu dipetakan dan dipasang ke komponen physics oleh implementasi runtime yang diuji.",
+        ),
+    )
+    for pattern, replacement in rules:
+        corrected, count = pattern.subn(replacement, corrected)
+        changed_total += count
+
+    # Correct the exact wrong target-type pattern: linking a Collection to a Scene
+    # through collection.objects.link(object). Object-to-Collection links remain untouched.
+    lines = corrected.splitlines()
+    for index, line in enumerate(lines):
+        is_collection_to_scene = (
+            re.search(r"\b(?:menautkan|menghubungkan|menambahkan)\b.{0,35}\bcollections?\b", line, re.IGNORECASE)
+            and re.search(r"\b(?:ke|into|to)\b.{0,30}\bscene\b", line, re.IGNORECASE)
+            and "collection.objects.link(object)" in line
+        )
+        if is_collection_to_scene:
+            lines[index] = line.replace(
+                "collection.objects.link(object)",
+                "scene.collection.children.link(child_collection)",
+            )
+            changed_total += 1
+    return "\n".join(lines), changed_total
+
+
 def _normalize_overlap_line(value: str) -> str:
     value = re.sub(r"\s+", " ", value.strip()).casefold()
     return re.sub(r"[^\w]+", " ", value, flags=re.UNICODE).strip()

@@ -8,6 +8,7 @@ from nusantara_ai.response_guard import (
     strip_unrequested_python_blocks,
     strip_unverified_scene_state_claims,
     strip_misassigned_gltf_import_options,
+    normalize_asset_pipeline_claims,
     strip_unrequested_cjk_text,
 )
 
@@ -71,6 +72,56 @@ class ResponseGuardTests(unittest.TestCase):
     def test_live_scene_claim_is_preserved_when_live_facts_were_read(self):
         answer = "Scene saat ini memiliki object Cube."
         cleaned, count = strip_unverified_scene_state_claims(answer, live_facts_read=True)
+        self.assertEqual(count, 0)
+        self.assertEqual(cleaned, answer)
+
+
+    def test_export_automatic_batching_claim_is_corrected(self):
+        answer = (
+            "Blender memiliki fitur automatic batching saat ekspor GLB/glTF "
+            "yang menggabungkan mesh ke satu draw call."
+        )
+        cleaned, count = normalize_asset_pipeline_claims(answer)
+        self.assertEqual(count, 1)
+        self.assertIn("bukan automatic batching", cleaned)
+        self.assertIn("EXT_mesh_gpu_instancing", cleaned)
+
+    def test_blender_lod_groups_claim_is_corrected(self):
+        answer = "Blender menyediakan fitur LOD Groups di editor untuk transisi otomatis."
+        cleaned, count = normalize_asset_pipeline_claims(answer)
+        self.assertEqual(count, 1)
+        self.assertIn("Jangan mengasumsikan Blender memiliki LOD Groups bawaan", cleaned)
+
+    def test_sculpt_topology_claim_is_corrected(self):
+        answer = "Proses sculpting tidak mengubah topology dasar mesh."
+        cleaned, count = normalize_asset_pipeline_claims(answer)
+        self.assertEqual(count, 1)
+        self.assertIn("Sculpting dapat mengubah geometri dan topology", cleaned)
+
+    def test_instancing_one_draw_call_claim_is_corrected(self):
+        answer = "Instancing memastikan semua pohon dirender dengan satu draw call."
+        cleaned, count = normalize_asset_pipeline_claims(answer)
+        self.assertEqual(count, 1)
+        self.assertIn("tidak menjamin satu draw call", cleaned)
+
+    def test_collision_is_not_claimed_to_become_runtime_collider_automatically(self):
+        answer = "Data collision diekspor ke GLB agar dikenali oleh engine game."
+        cleaned, count = normalize_asset_pipeline_claims(answer)
+        self.assertEqual(count, 1)
+        self.assertIn("tidak otomatis menjadi Collider/RigidBody aktif", cleaned)
+
+    def test_collection_child_uses_children_link_not_objects_link(self):
+        answer = (
+            "Artist menautkan berbagai Collection tersebut ke satu scene utama "
+            "menggunakan collection.objects.link(object)."
+        )
+        cleaned, count = normalize_asset_pipeline_claims(answer)
+        self.assertEqual(count, 1)
+        self.assertIn("scene.collection.children.link(child_collection)", cleaned)
+
+    def test_normal_object_to_collection_link_is_not_changed(self):
+        answer = "Object baru ditautkan ke Collection dengan collection.objects.link(object)."
+        cleaned, count = normalize_asset_pipeline_claims(answer)
         self.assertEqual(count, 0)
         self.assertEqual(cleaned, answer)
 
