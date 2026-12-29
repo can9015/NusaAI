@@ -35,6 +35,7 @@ from .response_guard import (
     is_obviously_incomplete,
     remove_trailing_incomplete_marker,
     strip_unrequested_python_blocks,
+    strip_unverified_scene_state_claims,
 )
 
 
@@ -49,13 +50,14 @@ HIERARKI SUMBER KEBENARAN:
 
 BATASAN MEMORI DAN FAKTA:
 - Snapshot yang mencatat object pernah ada TIDAK membuktikan object itu masih ada di Blender sekarang.
-- Keputusan untuk mempertahankan AI_Test_Foundation berarti jangan menghapus, memindahkan, atau mengubahnya bila ditemukan; keputusan tersebut TIDAK berarti object wajib ada sebagai prasyarat semua pekerjaan.
+- Keputusan preservation proyek, bila diberikan dalam PROJECT MEMORY yang relevan, hanya berlaku bila object target ditemukan dalam LIVE FACTS; keputusan itu tidak membuktikan keberadaan saat ini atau menjadi prasyarat pekerjaan.
 - Task PLANNED adalah catatan pekerjaan belum lengkap, bukan perintah untuk mengeksekusi dan bukan spesifikasi yang boleh dilengkapi dengan tebakan.
 - Jangan mengubah catatan historical, task, atau keputusan menjadi fakta live. Nyatakan sumber dan waktunya.
-- Jika live facts tidak diambil, jangan melaporkan isi scene saat ini, keberadaan object, collection, material, atau status file.
+- Jika live facts tidak diambil, jangan melaporkan isi scene saat ini, keberadaan object, collection, material, atau status file. Jangan menebak default scene Blender (misalnya Cube, Camera, Light) sebagai isi scene pengguna.
 
 AKURASI DAN EVIDENCE:
 - Pisahkan fakta, asumsi, rekomendasi, dan hal yang belum diketahui.
+- Selesaikan seluruh kalimat dan semua butir daftar. Setiap butir harus berupa poin lengkap; jangan berhenti di tengah kalimat, subjudul, atau frasa.
 - Jangan mengarang nama API, parameter, tipe return, object, material, dimensi, koordinat, dependency, durasi, atau status file.
 - Search hit bukan bukti relevansi. Gunakan sumber hanya bila judul DAN isi benar-benar mendukung klaim. Jika tidak, katakan referensi yang sesuai belum ditemukan.
 - Jangan membuat contoh API atau kode Python kecuali pengguna memintanya. Jika diminta, gunakan API hanya ketika signature dan perilakunya didukung evidence versi Blender yang sesuai.
@@ -518,6 +520,9 @@ class AgentEngine:
                         )
 
             answer, removed_unrequested_code = strip_unrequested_python_blocks(prompt, answer)
+            answer, removed_unverified_scene_claims = strip_unverified_scene_state_claims(
+                answer, live_facts_read=read_live
+            )
 
             if decision.intent is Intent.RESEARCH:
                 research_note = (
@@ -543,6 +548,10 @@ class AgentEngine:
                 answer += (
                     "\n\n[Evidence Validator] Blok kode lolos pemeriksaan AST awal. "
                     "Ini bukan sandbox, bukan bukti bahwa semua API Blender valid, dan belum diuji di Blender."
+                )
+            if removed_unverified_scene_claims:
+                answer += (
+                    "\\n\\n[OUTPUT GUARD] Klaim tentang isi scene aktif dihilangkan karena Live Facts tidak dibaca pada giliran ini."
                 )
             if removed_unrequested_code:
                 answer += (
