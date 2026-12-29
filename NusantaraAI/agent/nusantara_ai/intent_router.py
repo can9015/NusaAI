@@ -112,6 +112,25 @@ LIVE_FACT_TERMS = (
     "visibility", "visible",
 )
 
+LIVE_INSPECTION_CUES = (
+    "tampilkan hierarki collection",
+    "hierarki collection yang ada",
+    "struktur collection yang ada di scene",
+    "object apa saja yang berada di collection",
+    "objek apa saja yang berada di collection",
+    "object apa saja di collection",
+    "objek apa saja di collection",
+    "anggota collection",
+    "tampilkan dimensi",
+    "tampilkan lokasi",
+    "tampilkan material",
+    "tampilkan modifier",
+    "berdasarkan data live blender mcp",
+    "berasal dari blender mcp",
+    "mcp saat ini atau snapshot",
+    "snapshot historis",
+)
+
 
 def unsupported_modeling_assets(prompt: str) -> list[str]:
     return [
@@ -156,6 +175,12 @@ def classify_intent(prompt: str) -> IntentDecision:
     # Research requests are distinct from merely explaining a concept.
     if has_any_phrase(prompt, RESEARCH_CUES):
         return IntentDecision(Intent.RESEARCH, "explicit_research_language")
+
+    # Explicit requests to inspect current Blender scene data are analysis,
+    # not generic discussion. Keep this cue set narrow so conceptual questions
+    # about Collection/materials remain in discussion mode.
+    if has_any_phrase(prompt, LIVE_INSPECTION_CUES):
+        return IntentDecision(Intent.ANALYSIS, "live_scene_inspection")
 
     # Explanatory wording wins over incidental action or execution words.
     # "Jelaskan cara eksekusi plan" is discussion, not permission to execute.
