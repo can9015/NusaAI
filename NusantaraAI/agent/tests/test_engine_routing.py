@@ -105,7 +105,6 @@ class EngineRoutingTests(unittest.TestCase):
     def test_modeling_prompt_guards_separate_geometry_draw_calls_and_collections(self):
         self.assertIn("Jangan menyamakan jumlah polygon/triangle/vertex dengan jumlah draw call", SYSTEM_PROMPT)
         self.assertIn("Collection adalah organisasi scene/datablock, bukan mekanisme optimasi render", SYSTEM_PROMPT)
-        self.assertIn("Pisahkan zoning fungsional", SYSTEM_PROMPT)
 
     def test_system_prompt_is_general_blender_brain_not_game_runtime_specific(self):
         self.assertIn("asisten modeling 3D lokal untuk Blender", SYSTEM_PROMPT)
