@@ -16,15 +16,15 @@ from live_facts import (
 )
 from project_memory import ProjectMemory
 
-from ...api_registry import APISymbolRegistry
+from .api_registry import APISymbolRegistry
 from .mcp import BlenderMCP
 from ...config import Settings
 from ...core.skills import SkillRegistry
 from .manifest import SKILL_MANIFEST
 from ...core.conversation import ConversationStateStore
-from ...cognitive_core import audit_plan, modeling_capabilities_report
-from ...evidence import validate_answer
-from ...execution import ExecutionEngine, validate_approved_plan
+from .cognitive import audit_plan, modeling_capabilities_report
+from .evidence import validate_answer
+from .execution import ExecutionEngine, validate_approved_plan
 from ...memory_ext import MemoryExtensions
 from ...memory_recovery import audit_memory_database, build_recovery_context
 from .router import (
@@ -38,8 +38,8 @@ from .router import (
     needs_live_facts,
     unsupported_modeling_assets,
 )
-from ...planner import PlanValidationError, PlannerEngine
-from ...retrieval import HybridRetriever, OllamaEmbedder
+from .planner import PlanValidationError, PlannerEngine
+from .retrieval import HybridRetriever, OllamaEmbedder
 from .response_guard import (
     is_obviously_incomplete,
     normalize_known_api_pseudonyms,

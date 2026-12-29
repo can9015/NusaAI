@@ -12,6 +12,25 @@ from nusantara_ai.conversation_state import ConversationStateStore as Compatibil
 from nusantara_ai.core.conversation import ConversationStateStore
 
 
+
+from nusantara_ai.api_registry import APISymbolRegistry as CompatibilityRegistry
+from nusantara_ai.skills.blender.api_registry import APISymbolRegistry
+from nusantara_ai.planner import PlannerEngine as CompatibilityPlanner
+from nusantara_ai.skills.blender.planner import PlannerEngine
+from nusantara_ai.execution import ExecutionEngine as CompatibilityExecution
+from nusantara_ai.skills.blender.execution import ExecutionEngine
+from nusantara_ai.verification import VerificationEngine as CompatibilityVerification
+from nusantara_ai.skills.blender.verification import VerificationEngine
+from nusantara_ai.evidence import validate_answer as compatibility_validate_answer
+from nusantara_ai.skills.blender.evidence import validate_answer
+from nusantara_ai.docs_sync import sync_official_docs as compatibility_sync
+from nusantara_ai.skills.blender.docs_sync import sync_official_docs
+from nusantara_ai.retrieval import HybridRetriever as CompatibilityRetriever
+from nusantara_ai.skills.blender.retrieval import HybridRetriever
+from nusantara_ai.cognitive_core import run_cognitive_evaluation as compatibility_evaluation
+from nusantara_ai.skills.blender.cognitive import run_cognitive_evaluation
+
+
 class BlenderPackageBoundaryTests(unittest.TestCase):
     def test_legacy_engine_import_resolves_to_relocated_runtime(self):
         self.assertIs(CompatibilityAgentEngine, BlenderAgentEngine)
@@ -24,6 +43,31 @@ class BlenderPackageBoundaryTests(unittest.TestCase):
 
     def test_legacy_response_guard_import_resolves_to_skill_guard(self):
         self.assertIs(compatibility_guard, strip_unverified_scene_state_claims)
+
+
+    def test_legacy_api_registry_import_resolves_to_skill(self):
+        self.assertIs(CompatibilityRegistry, APISymbolRegistry)
+
+    def test_legacy_planner_import_resolves_to_skill(self):
+        self.assertIs(CompatibilityPlanner, PlannerEngine)
+
+    def test_legacy_execution_import_resolves_to_skill(self):
+        self.assertIs(CompatibilityExecution, ExecutionEngine)
+
+    def test_legacy_verification_import_resolves_to_skill(self):
+        self.assertIs(CompatibilityVerification, VerificationEngine)
+
+    def test_legacy_evidence_import_resolves_to_skill(self):
+        self.assertIs(compatibility_validate_answer, validate_answer)
+
+    def test_legacy_docs_sync_import_resolves_to_skill(self):
+        self.assertIs(compatibility_sync, sync_official_docs)
+
+    def test_legacy_retrieval_import_resolves_to_skill(self):
+        self.assertIs(CompatibilityRetriever, HybridRetriever)
+
+    def test_legacy_cognitive_core_import_resolves_to_skill(self):
+        self.assertIs(compatibility_evaluation, run_cognitive_evaluation)
 
     def test_legacy_conversation_import_resolves_to_core_store(self):
         self.assertIs(CompatibilityConversationStore, ConversationStateStore)
