@@ -51,6 +51,28 @@ class IntentRouterTests(unittest.TestCase):
         self.assertTrue(needs_knowledge_retrieval("Apa itu bpy mesh vertices?", Intent.DISCUSSION))
         self.assertFalse(needs_knowledge_retrieval("Apa pendapatmu tentang alur cerita game?", Intent.DISCUSSION))
 
+    def test_broad_analysis_and_planning_do_not_pull_random_api_pages(self):
+        self.assertFalse(
+            needs_knowledge_retrieval(
+                "Analisis pendekatan pembangunan desa 3D.",
+                Intent.ANALYSIS,
+            )
+        )
+        self.assertFalse(
+            needs_knowledge_retrieval(
+                "Susun rencana tahapan modeling lingkungan desa.",
+                Intent.PLANNING,
+            )
+        )
+
+    def test_technical_research_uses_local_knowledge_not_web_search(self):
+        self.assertTrue(
+            needs_knowledge_retrieval(
+                "Cari referensi Blender Geometry Nodes dan modifier.",
+                Intent.RESEARCH,
+            )
+        )
+
     def test_live_facts_are_only_requested_for_scene_questions_or_plans(self):
         self.assertTrue(needs_live_facts("Berapa dimensi Cube pada scene saat ini?"))
         self.assertFalse(needs_live_facts("Jelaskan konsep dimensi mesh 3D."))
