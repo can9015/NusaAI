@@ -127,6 +127,16 @@ class LiveFactsTests(unittest.TestCase):
         self.assertIn("all_ids: 44", answer)
         self.assertIn("Is saved: False", answer)
 
+    def test_live_mcp_vs_historical_snapshot_query_is_deterministic(self):
+        facts = extract_live_facts(self.payloads)
+        answer = answer_deterministic_query(
+            "Gunakan hasil pembacaan Blender MCP, bukan snapshot historis.",
+            facts, FakeMemory(), "test"
+        )
+        self.assertIn("FAKTA LIVE BLENDER", answer)
+        self.assertIn("Snapshot JSON / SNAPSHOT SQLITE", answer)
+        self.assertIn("Object yang terdeteksi sekarang: 3", answer)
+
     def test_unmatched_query_routes_to_qwen(self):
         facts = extract_live_facts(self.payloads)
         self.assertIsNone(answer_deterministic_query("Buatkan rancangan jalan melengkung", facts, FakeMemory(), "test"))
