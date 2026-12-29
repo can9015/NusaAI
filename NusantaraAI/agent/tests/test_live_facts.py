@@ -115,6 +115,34 @@ class LiveFactsTests(unittest.TestCase):
         )
         self.assertIn("Scene Collection / AI_QWEN_TEST", object_membership)
 
+    def test_collection_placeholder_is_not_treated_as_a_real_collection(self):
+        facts = extract_live_facts(self.payloads)
+        answer = answer_deterministic_query(
+            "Object apa saja di Collection NAMA_COLLECTION?",
+            facts, FakeMemory(), "test",
+        )
+        self.assertIn("masih merupakan placeholder", answer)
+        self.assertNotIn("Camera | CAMERA", answer)
+
+    def test_collection_hierarchy_is_not_inferred_from_datablock_count(self):
+        payloads = {
+            "get_objects_summary": {
+                "objects": [{"name": "Cube", "type": "MESH"}],
+            },
+            "get_blendfile_summary_datablocks": {
+                "datablock_counts": {"collections": 1},
+            },
+            "get_blendfile_summary_path_info": {},
+        }
+        facts = extract_live_facts(payloads)
+        answer = answer_deterministic_query(
+            "Tampilkan hierarki Collection yang ada di scene Blender saat ini.",
+            facts, FakeMemory(), "test",
+        )
+        self.assertIn("hierarki dan keanggotaan Collection tidak tersedia", answer)
+        self.assertIn("1 datablock Collection", answer)
+        self.assertIn("tidak boleh dianggap kosong", answer)
+
     def test_object_detail_formatter_only_displays_reported_properties(self):
         detail = {
             "name": "Cube",
