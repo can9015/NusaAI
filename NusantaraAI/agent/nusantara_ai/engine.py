@@ -431,16 +431,25 @@ class AgentEngine:
                 }
 
             if decision.intent is Intent.RESEARCH and not knowledge_hits:
-                evidence_note = (
-                    "Knowledge Brain lokal tidak menemukan referensi yang cocok. "
-                    "Konektor pencarian web langsung belum tersedia pada versi ini. "
-                    "Jangan mengaku telah membuka web atau memverifikasi sumber online."
+                answer = (
+                    "[BATAS RISET] Knowledge Brain lokal tidak menemukan referensi yang cocok untuk pertanyaan ini, "
+                    "dan agent belum memiliki konektor pencarian web langsung. Karena itu belum ada sumber yang dapat "
+                    "dikutip atau diverifikasi; agent tidak akan mengarang hasil pencarian."
                 )
-            else:
-                evidence_note = knowledge_context or (
-                    "Tidak ada referensi lokal yang cocok. Jangan mengarang signature, "
-                    "parameter, atau perilaku API yang tidak terverifikasi."
-                )
+                self._remember_turn(prompt, answer)
+                return {
+                    "kind": "answer",
+                    "answer": answer,
+                    "source": "no_local_research_evidence",
+                    "intent": decision.intent.value,
+                    "intent_reason": decision.reason,
+                    "read_only": self.read_only,
+                }
+
+            evidence_note = knowledge_context or (
+                "Tidak ada referensi lokal yang cocok. Jangan mengarang signature, "
+                "parameter, atau perilaku API yang tidak terverifikasi."
+            )
 
             mode_instruction = intent_instruction(decision.intent)
             system = (
@@ -455,25 +464,43 @@ class AgentEngine:
             messages.extend(self.history[-6:])
             messages.append({"role": "user", "content": prompt})
             answer = await self._ollama_chat(messages)
-            if is_obviously_incomplete(answer):
-                partial_answer = remove_trailing_incomplete_marker(answer)
-                continuation_messages = messages + [
-                    {"role": "assistant", "content": partial_answer},
-                    {
-                        "role": "user",
-                        "content": (
-                            "Respons sebelumnya terhenti pada penanda daftar yang belum memiliki isi. "
-                            "Lanjutkan dari titik itu dengan poin yang lengkap. Jangan mengulang bagian sebelumnya."
-                        ),
-                    },
-                ]
-                continuation = await self._ollama_chat(continuation_messages)
-                answer = partial_answer + ("\n" + continuation if continuation else "")
-                if is_obviously_incomplete(answer):
-                    answer += (
-                        "\n\n[PERINGATAN] Respons masih tampak terpotong setelah satu kali upaya melanjutkan. "
-                        "Jangan anggap jawaban ini lengkap."
-                    )
+            if not answer.strip():
+                answer = (
+                    "[GENERASI KOSONG] Model tidak mengembalikan isi jawaban. Tidak ada klaim atau referensi "
+                    "yang dapat disimpulkan dari respons kosong ini."
+                )
+            else:
+                metadata = getattr(self, "_last_chat_metadata", {})
+                done_reason = str(metadata.get("done_reason") or "").casefold()
+                eval_count = metadata.get("eval_count")
+                hit_token_limit = done_reason in {"length", "max_tokens", "token_limit"}
+                if isinstance(eval_count, int) and eval_count >= max(1, self.settings.num_predict - 1):
+                    hit_token_limit = True
+                if hit_token_limit or is_obviously_incomplete(answer):
+                    partial_answer = remove_trailing_incomplete_marker(answer)
+                    continuation_messages = messages + [
+                        {"role": "assistant", "content": partial_answer},
+                        {
+                            "role": "user",
+                            "content": (
+                                "Lanjutkan jawaban dari titik terakhir. Jika respons sebelumnya terpotong, "
+                                "selesaikan kalimat dan bagian yang belum lengkap. Jangan mengulang bagian sebelumnya."
+                            ),
+                        },
+                    ]
+                    continuation = await self._ollama_chat(continuation_messages)
+                    continuation_meta = getattr(self, "_last_chat_metadata", {})
+                    answer = partial_answer + ("\n" + continuation if continuation else "")
+                    second_reason = str(continuation_meta.get("done_reason") or "").casefold()
+                    second_count = continuation_meta.get("eval_count")
+                    second_hit_limit = second_reason in {"length", "max_tokens", "token_limit"}
+                    if isinstance(second_count, int) and second_count >= max(1, self.settings.num_predict - 1):
+                        second_hit_limit = True
+                    if second_hit_limit or is_obviously_incomplete(answer):
+                        answer += (
+                            "\n\n[PERINGATAN GENERASI] Jawaban masih mungkin terpotong setelah satu kali "
+                            "upaya melanjutkan. Jangan anggap bagian ini lengkap."
+                        )
 
             answer, removed_unrequested_code = strip_unrequested_python_blocks(prompt, answer)
 
