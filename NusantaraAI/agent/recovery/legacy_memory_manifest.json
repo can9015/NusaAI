@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "project_id": "nusantara-test",
+  "source_ref": "conversation-history-summary:prior-nusantara-test-memory",
+  "provenance_note": "Rekonstruksi terbatas dari ringkasan konteks percakapan lama yang masih tersedia. Record ini tidak ditemukan dalam SQLite saat audit dan tidak disimpan sebagai file dalam Git. Isi yang tidak tersedia tidak boleh ditebak.",
+  "decisions": [
+    {
+      "category": "preservation",
+      "title": "Pertahankan AI_Test_Foundation",
+      "content": "Jangan menghapus, memindahkan, atau mengubah object AI_Test_Foundation tanpa persetujuan eksplisit pengguna.",
+      "status": "approved",
+      "metadata": {
+        "recovery_method": "conversation_history_summary",
+        "recovery_confidence": "high_for_title_and_preservation_rule",
+        "original_sqlite_record_available": false,
+        "note": "Status approved dan aturan preservation tercatat dalam ringkasan memori percakapan sebelumnya."
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "title": "Tambahkan jalur akses",
+      "description": "Task ini dipulihkan berdasarkan judul yang tercatat pada ringkasan memori percakapan sebelumnya. Spesifikasi teknis, titik awal/akhir jalur, dimensi, dependensi, dan kriteria penerimaan tidak tersedia dalam sumber pemulihan ini. Task tidak boleh dieksekusi sebelum detailnya diteliti dan direncanakan ulang.",
+      "status": "planned"
+    }
+  ]
+}
