@@ -247,6 +247,9 @@ async def run_interactive(settings: Settings) -> int:
 
             try:
                 result = await engine.chat(text)
+                if result.get("intent"):
+                    reason = result.get("intent_reason", "classified")
+                    print(f"\\n[INTENT] {result['intent']} | {reason}")
                 if result["kind"] == "plan":
                     print("\nNusantara AI:\n" + result["answer"])
                     _print(result["plan"])
