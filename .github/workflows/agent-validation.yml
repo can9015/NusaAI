@@ -35,6 +35,11 @@ jobs:
         run: uv run python -m unittest discover -s nusantara_ai/core/tests -p 'test_*.py' -v
       - name: Blender skill package tests
         run: uv run python -m unittest discover -s nusantara_ai/skills/blender/tests -p 'test_*.py' -v
+
+      - name: Chat skill tests
+        run: uv run python -m unittest discover -s nusantara_ai/skills/chat/tests -p 'test_*.py' -v
+      - name: Code skill tests
+        run: uv run python -m unittest discover -s nusantara_ai/skills/code/tests -p 'test_*.py' -v
       - name: Compile Python sources
         run: uv run python -m compileall -q .
       - name: Validate CLI entry point

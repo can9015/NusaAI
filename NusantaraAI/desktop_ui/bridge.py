@@ -47,7 +47,13 @@ def stream(payload):
         yield {"type": "token", "text": "**Mode simulasi.** Backend tidak dipanggil."}
         yield {"type": "done"}
         return
-    result = _call("/api/chat", {"message": _message(payload)})
+    selected_skill = str(payload.get("kind") or "chat").strip().casefold()
+    if selected_skill not in {"chat", "code", "auto", "blender"}:
+        selected_skill = "chat"
+    result = _call(
+        "/api/chat",
+        {"message": _message(payload), "skill": selected_skill},
+    )
     answer = next(
         (result[k] for k in ("answer", "response", "content", "text", "message")
          if isinstance(result.get(k), str)),

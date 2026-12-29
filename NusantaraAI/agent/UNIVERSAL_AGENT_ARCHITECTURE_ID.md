@@ -142,3 +142,29 @@ The next Phase 1 boundary is to introduce a generic core runtime and make the
 Blender skill lifecycle optional for universal chat. The current Blender
 runtime still requires Blender MCP when connected; it has not yet been
 decoupled.
+
+
+## Phase 2 — Chat and Code skill implementation
+
+The Desktop API now uses `core.agent.UniversalAgentCore` instead of constructing
+the Blender `AgentEngine` during application startup.
+
+- Shared Ollama model access lives under `core/model.py`.
+- A vendor-neutral route contract lives under `core/router.py`.
+- Chat and Code each have independent manifests, instructions, implementations,
+  and tests.
+- The selected Chat/Code mode from the desktop client is passed through the
+  authenticated `/api/chat` request.
+- The Blender runtime is imported and connected only when the route selects
+  Blender or a Blender-only endpoint is invoked.
+- The old terminal `nusantara-ai run` entry point remains the specialist
+  Blender workflow and is not replaced in this phase.
+- Generic Chat/Code startup does not audit, create, open, or modify the Blender
+  Memory Brain database.
+- Code Skill only returns and syntax-checks code; it does not execute generated
+  code or shell commands.
+
+Acceptance is split: CI validates deterministic unit/contract behavior and
+the desktop API can start without Blender Memory/MCP. Workstation smoke tests
+must still verify a Chat request with Blender closed, a Code request, and the
+existing live Blender scene query through the desktop API.

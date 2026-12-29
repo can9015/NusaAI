@@ -127,7 +127,7 @@ def main() -> int:
     print(f"URL       : http://{settings.api_host}:{settings.api_port}")
     print("Token     : " + token)
     print("Bind      : loopback only; do not expose this service to LAN/public network.")
-    print("Flutter   : enter URL and token in desktop app Settings.")
+    print("Desktop   : configure the URL and token in NusantaraAI/desktop_ui.")
     uvicorn.run(app, host=settings.api_host, port=settings.api_port, log_level="info")
     return 0
 

@@ -276,7 +276,7 @@ async def run_interactive(settings: Settings) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="nusantara-ai", description="Nusantara AI local Blender agent engine")
+    parser = argparse.ArgumentParser(prog="nusantara-ai", description="Nusantara AI universal local agent engine")
     sub = parser.add_subparsers(dest="command")
     sync = sub.add_parser("sync-docs", help="Unduh dokumentasi resmi Blender dari docs.blender.org")
     sync.add_argument("--version", default="5.3")
@@ -303,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
     embeddings.add_argument("--limit", type=int, default=0)
     embeddings.add_argument("--batch-size", type=int, default=24)
     sub.add_parser("run", help="Jalankan agent terminal interaktif")
-    sub.add_parser("serve", help="Jalankan API lokal untuk Flutter Windows")
+    sub.add_parser("serve", help="Jalankan universal local API untuk desktop UI")
     args = parser.parse_args(argv)
     settings = Settings()
     settings.ensure_directories()
