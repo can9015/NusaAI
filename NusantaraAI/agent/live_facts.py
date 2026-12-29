@@ -308,7 +308,17 @@ def _format_objects(facts: dict[str, Any]) -> str:
 def _format_collection_hierarchy(facts: dict[str, Any]) -> str:
     entries = _flatten_collection_tree(facts.get("collections", []))
     if not entries:
-        return "Struktur Collection tidak tersedia pada payload live MCP."
+        reported_count = facts.get("datablock_counts", {}).get("collections")
+        count_note = (
+            f" Blender melaporkan {reported_count} datablock Collection."
+            if isinstance(reported_count, int) else ""
+        )
+        return (
+            "Hierarki dan keanggotaan Collection tidak tersedia pada payload live MCP."
+            + count_note
+            + " Jumlah datablock tidak memberikan nama, struktur parent-child, atau daftar anggota; "
+            "hal ini bukan bukti bahwa Collection kosong."
+        )
     lines = ["Hierarki Collection LIVE:"]
     for item in entries:
         depth = max(0, len(item.get("path", [])) - 1)
