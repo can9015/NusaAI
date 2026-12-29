@@ -184,8 +184,7 @@ async def run_interactive(settings: Settings) -> int:
             try:
                 text = read_multiline_prompt()
             except (EOFError, KeyboardInterrupt):
-                print("
-[INPUT] Prompt dibatalkan.")
+                print("\n[INPUT] Prompt dibatalkan.")
                 continue
             if not text:
                 continue
