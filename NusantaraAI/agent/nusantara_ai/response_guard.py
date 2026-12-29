@@ -64,6 +64,35 @@ def is_obviously_incomplete(answer: str) -> bool:
     return False
 
 
+UNVERIFIED_SCENE_STATE_PATTERNS = (
+    re.compile(
+        r"(?im)^.*\\bscene\\b.{0,80}\\b(?:memiliki|berisi|memuat|terdapat)\\b"
+        r".{0,100}\\b(?:object|objek|cube|camera|light|collection|material)\\b.*$"
+    ),
+    re.compile(
+        r"(?im)^.*\\b(?:object|objek|cube|camera|light|collection|material)\\b"
+        r".{0,80}\\b(?:pada|di|dalam)\\s+scene\\b.*$"
+    ),
+)
+
+
+def strip_unverified_scene_state_claims(
+    answer: str, *, live_facts_read: bool
+) -> tuple[str, int]:
+    """Remove explicit assertions about live scene contents when no MCP facts were read."""
+    if live_facts_read:
+        return answer, 0
+    cleaned = answer
+    removed = 0
+    for pattern in UNVERIFIED_SCENE_STATE_PATTERNS:
+        cleaned, count = pattern.subn(
+            "[Klaim kondisi scene dihilangkan: Live Facts tidak dibaca pada giliran ini.]",
+            cleaned,
+        )
+        removed += count
+    return cleaned, removed
+
+
 def remove_trailing_incomplete_marker(answer: str) -> str:
     """Remove only a dangling final list marker before requesting continuation."""
     return TRAILING_LIST_MARKER_RE.sub("", answer.rstrip()).rstrip()
