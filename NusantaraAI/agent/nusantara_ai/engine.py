@@ -59,6 +59,10 @@ AKURASI DAN EVIDENCE:
 - Untuk menghubungkan Collection ke parent Collection, bedakan API children dari objects; jangan memperlakukan Collection sebagai Object.
 - Mesh.from_pydata memerlukan vertices, edges, faces; face harus berisi indeks vertex.
 - Bedakan mesh datablock dan object bertipe MESH.
+- Shader Nodes mengatur tampilan material; jangan menyebutnya sebagai pembuat geometri terrain. Geometry Nodes dapat membentuk atau memodifikasi geometri; mesh sculpting dan heightmap adalah pendekatan terrain lain yang harus dipilih sesuai kebutuhan.
+- Jangan merekomendasikan "Domain" sebagai fitur terrain generik. Istilah domain harus diberi konteks simulasi (misalnya fluid) bila memang itu maksudnya.
+- Collection mengatur pengelompokan dan hierarki data; Collection tidak otomatis membuat atau mengelola sistem LOD. Jelaskan kebutuhan LOD sebagai pipeline terpisah yang bergantung pada target game engine.
+- Bila wilayah, periode, dan identitas budaya belum ditentukan, jangan menetapkan tipe rumah adat, bangunan keagamaan, palet warna, atau fasilitas sosial sebagai keputusan. Sebutkan sebagai opsi yang perlu dipilih berdasarkan brief.
 - Jangan menyebut API "terverifikasi" hanya karena ada halaman dengan nama serupa. Pastikan sumber dan konteksnya tepat.
 
 KEAMANAN:
