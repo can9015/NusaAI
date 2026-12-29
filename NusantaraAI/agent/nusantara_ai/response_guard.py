@@ -43,9 +43,9 @@ def strip_unrequested_python_blocks(prompt: str, answer: str) -> tuple[str, int]
     if not blocks:
         return answer, 0
     lowered = prompt.casefold()
-    if any(cue in lowered for cue in CODE_NEGATION_CUES):
-        return answer, 0
-    if any(cue in lowered for cue in CODE_REQUEST_CUES):
+    has_negative_request = any(cue in lowered for cue in CODE_NEGATION_CUES)
+    has_positive_request = any(cue in lowered for cue in CODE_REQUEST_CUES)
+    if has_positive_request and not has_negative_request:
         return answer, 0
 
     cleaned, count = PYTHON_BLOCK_RE.subn(
