@@ -33,7 +33,7 @@ PYTHON_BLOCK_RE = re.compile(
 )
 
 
-TRAILING_LIST_MARKER_RE = re.compile(r"(?:^|\\n)\\s*(?:[-*]|\\d+[.)])\\s*$")
+TRAILING_LIST_MARKER_RE = re.compile(r"(?:^|\n)\s*(?:[-*]|\d+[.)])\s*$")
 
 
 def is_obviously_incomplete(answer: str) -> bool:
