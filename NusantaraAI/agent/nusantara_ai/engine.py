@@ -447,10 +447,10 @@ class AgentEngine:
                     },
                 ]
                 continuation = await self._ollama_chat(continuation_messages)
-                answer = partial_answer + ("\\n" + continuation if continuation else "")
+                answer = partial_answer + ("\n" + continuation if continuation else "")
                 if is_obviously_incomplete(answer):
                     answer += (
-                        "\\n\\n[PERINGATAN] Respons masih tampak terpotong setelah satu kali upaya melanjutkan. "
+                        "\n\n[PERINGATAN] Respons masih tampak terpotong setelah satu kali upaya melanjutkan. "
                         "Jangan anggap jawaban ini lengkap."
                     )
 
