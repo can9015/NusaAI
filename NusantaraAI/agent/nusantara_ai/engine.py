@@ -33,6 +33,7 @@ from .planner import PlanValidationError, PlannerEngine
 from .retrieval import HybridRetriever, OllamaEmbedder
 from .response_guard import (
     is_obviously_incomplete,
+    normalize_known_api_pseudonyms,
     remove_trailing_incomplete_marker,
     strip_unrequested_python_blocks,
     strip_unverified_scene_state_claims,
@@ -572,6 +573,7 @@ class AgentEngine:
                         "Jangan anggap bagian ini lengkap."
                     )
 
+            answer, corrected_api_pseudonyms = normalize_known_api_pseudonyms(answer)
             answer, removed_unrequested_code = strip_unrequested_python_blocks(prompt, answer)
             answer, removed_unverified_scene_claims = strip_unverified_scene_state_claims(
                 answer, live_facts_read=read_live
@@ -610,6 +612,11 @@ class AgentEngine:
                 answer += (
                     "\n\n[OUTPUT GUARD] Kode tidak ditampilkan karena permintaan tidak meminta kode. "
                     "Pemeriksaan AST saja tidak cukup untuk memastikan API atau tipe data Blender benar."
+                )
+            if corrected_api_pseudonyms:
+                answer += (
+                    "\n\n[OUTPUT GUARD] Penyebutan pseudo API Collection yang dikenali telah diseragamkan "
+                    "ke bentuk collection.objects.link(object) atau collection.children.link(child_collection)."
                 )
             if knowledge_hits:
                 references = [
