@@ -30,7 +30,11 @@ from .intent_router import (
 )
 from .planner import PlannerEngine
 from .retrieval import HybridRetriever, OllamaEmbedder
-from .response_guard import strip_unrequested_python_blocks
+from .response_guard import (
+    is_obviously_incomplete,
+    remove_trailing_incomplete_marker,
+    strip_unrequested_python_blocks,
+)
 
 
 SYSTEM_PROMPT = """Kamu adalah Nusantara AI, asisten modeling 3D lokal untuk Blender.
@@ -430,6 +434,25 @@ class AgentEngine:
             messages.extend(self.history[-6:])
             messages.append({"role": "user", "content": prompt})
             answer = await self._ollama_chat(messages)
+            if is_obviously_incomplete(answer):
+                partial_answer = remove_trailing_incomplete_marker(answer)
+                continuation_messages = messages + [
+                    {"role": "assistant", "content": partial_answer},
+                    {
+                        "role": "user",
+                        "content": (
+                            "Respons sebelumnya terhenti pada penanda daftar yang belum memiliki isi. "
+                            "Lanjutkan dari titik itu dengan poin yang lengkap. Jangan mengulang bagian sebelumnya."
+                        ),
+                    },
+                ]
+                continuation = await self._ollama_chat(continuation_messages)
+                answer = partial_answer + ("\\n" + continuation if continuation else "")
+                if is_obviously_incomplete(answer):
+                    answer += (
+                        "\\n\\n[PERINGATAN] Respons masih tampak terpotong setelah satu kali upaya melanjutkan. "
+                        "Jangan anggap jawaban ini lengkap."
+                    )
 
             answer, removed_unrequested_code = strip_unrequested_python_blocks(prompt, answer)
 
