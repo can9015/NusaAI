@@ -198,6 +198,21 @@ def is_research_followup(prompt: str) -> bool:
     return bool(words) and len(words) <= 18 and has_any_phrase(prompt, RESEARCH_FOLLOW_UP_CUES)
 
 
+PROJECT_MEMORY_CUES = (
+    "ai_test_foundation", "foundation", "jalur akses", "task aktif",
+    "task tersimpan", "task project", "project memory", "memori proyek",
+    "keputusan proyek", "snapshot historis", "checkpoint", "plan_id",
+    "rencana tersimpan", "status task", "status plan",
+)
+
+
+def needs_project_memory_context(prompt: str, decision: IntentDecision | None = None) -> bool:
+    resolved = decision or classify_intent(prompt)
+    if resolved.structured_model_request:
+        return True
+    return has_any_phrase(prompt, PROJECT_MEMORY_CUES)
+
+
 def intent_instruction(intent: Intent) -> str:
     instructions = {
         Intent.DISCUSSION: (
