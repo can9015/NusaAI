@@ -137,6 +137,18 @@ uv run nusantara-ai embeddings --limit 2000 --batch-size 24
 
 Start with a limited sample. A full embedding index over 143k+ documentation chunks can consume substantial disk, RAM and time; do not enable it just because the feature exists.
 
+## Intent routing and terminal input
+
+The terminal Agent routes prompts into five conservative modes:
+
+- `discussion`: conceptual questions and ordinary dialogue. Ambiguous prompts default here.
+- `research`: uses matching local Knowledge Brain references. Direct web search is not connected yet; the Agent must not claim it browsed the internet.
+- `analysis`: findings, evidence, assumptions, alternatives and risks; no scene mutation.
+- `planning`: conceptual plans or a reviewable structured plan for an explicitly requested supported modeling operation.
+- `execution`: never starts from ordinary chat. Use the explicit `/execute PLAN_ID` control after inspecting the stored plan.
+
+Word matching uses complete tokens/phrases instead of arbitrary substrings. For example, `pembangunan` and `membangun` are not treated as the imperative token `bangun`. Explanatory wording such as `jelaskan cara membuat jalan` stays in discussion mode. The router is a deterministic safety boundary, not a semantic replacement for Qwen reasoning; ambiguous requests are not promoted to scene operations.
+
 ## Start terminal agent
 
 Make sure Blender is open, the Blender Lab MCP add-on is active, and its TCP service is reachable. Then:
@@ -146,6 +158,17 @@ uv run nusantara-ai run
 ```
 
 READ-ONLY is ON by default. `/readonly off` only unlocks the controlled plan execution route; each plan still requires `/execute PLAN_ID` and typing `YA` after reviewing the full plan. `/readonly on` locks it again.
+
+Single-line input works as before. For a multiline prompt, enter three double quotes on their own line, write the whole prompt, then enter three double quotes again:
+
+```text
+Kamu> """
+Saya ingin merancang lingkungan desa 3D.
+Jelaskan pembagian collection, modular assets, dan urutan modeling.
+"""
+```
+
+A trailing backslash can also continue a line. Slash commands such as `/status` and `/execute PLAN_ID` remain single-line controls.
 
 ## Start the Flutter local API
 
