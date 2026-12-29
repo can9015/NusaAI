@@ -38,6 +38,28 @@ class EngineRoutingTests(unittest.TestCase):
         self.assertFalse(self.engine._looks_like_modeling_request(prompt))
         self.assertFalse(self.engine._is_modeling_request(prompt))
 
+    def test_research_intent_and_api_subject_survive_short_followups(self):
+        engine = AgentEngine.__new__(AgentEngine)
+        engine.history = []
+        engine.last_intent = None
+
+        first_prompt = "Cari referensi online resmi Blender Python API."
+        first = engine._resolve_intent(first_prompt)
+        self.assertEqual(first.intent, Intent.RESEARCH)
+        engine._remember_turn(first_prompt, "Agent belum melakukan pencarian web langsung.")
+
+        second_prompt = "tentang Collection.children.link dan CollectionObjects.link."
+        second = engine._resolve_intent(second_prompt)
+        self.assertEqual(second.intent, Intent.RESEARCH)
+        engine._remember_turn(second_prompt, "Ringkasan katalog API lokal.")
+
+        third_prompt = "Bandingkan fungsi keduanya dan jelaskan kapan digunakan."
+        third = engine._resolve_intent(third_prompt)
+        self.assertEqual(third.intent, Intent.RESEARCH)
+        combined = engine._contextual_query(third_prompt, third)
+        self.assertIn("Collection.children.link", combined)
+        self.assertIn("CollectionObjects.link", combined)
+
     def test_explanation_about_making_a_road_is_discussion(self):
         decision = classify_intent("Jelaskan bagaimana cara membuat jalan akses di Blender.")
         self.assertEqual(decision.intent, Intent.DISCUSSION)
