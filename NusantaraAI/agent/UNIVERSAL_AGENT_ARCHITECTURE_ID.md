@@ -117,6 +117,14 @@ The first registry foundation is being introduced:
 - the Blender skill manifest and its own instruction/test package;
 - the backend status response exposes registered skill metadata.
 
-This first commit does not yet relocate the existing Blender runtime modules or
-change how Blender connects. Those are the next Phase 1 steps, protected by
-compatibility tests.
+The initial registry foundation is active. The existing Blender runtime,
+MCP adapter, intent router, and response guard have now been relocated into
+`skills/blender/`. Persistent conversation storage has moved into
+`core/conversation.py`. Old import paths remain as compatibility façades for
+the CLI, desktop API, and existing tests.
+
+The Blender planner, API registry, retrieval, fixed execution templates,
+evidence validator, documentation synchronizer, project memory extensions,
+and verification modules remain in their existing locations for the next
+compatibility-preserving moves. No Blender connection or execution behavior
+has been intentionally changed.

@@ -1,8 +1,8 @@
-"""Blender integration skill.
+"""Blender skill package.
 
-The existing Blender MCP runtime remains the production implementation during
-its staged relocation. Import concrete tools from their compatibility modules
-until each subsystem has moved behind this skill boundary.
+The Blender-specific runtime, MCP adapter, intent router, and response guard
+live here. Remaining planner, retrieval, knowledge, execution, and verification
+modules are being relocated in small compatibility-preserving steps.
 """
 
 from .manifest import SKILL_MANIFEST

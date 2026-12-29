@@ -1,7 +1,7 @@
 [project]
 name = "nusantara-ai-agent"
 version = "1.0.0"
-description = "Local Blender modeling assistant with Knowledge, Memory, Planning, Execution and Verification engines"
+description = "Universal local-first agent with pluggable skills, persistent memory, and controlled tool execution"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "Proprietary project code; bundled/source documentation retains upstream licenses and attribution" }
