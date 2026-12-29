@@ -215,6 +215,11 @@ def needs_live_facts(prompt: str, decision: IntentDecision | None = None) -> boo
     resolved = decision or classify_intent(prompt)
     if resolved.structured_model_request:
         return True
+    # Every prompt explicitly classified as a live scene inspection must run
+    # the Blender MCP preflight. Keep this tied to the router reason rather
+    # than relying on a second, potentially incomplete keyword list.
+    if resolved.reason == "live_scene_inspection":
+        return True
     if has_any_phrase(prompt, LIVE_FACT_CUES):
         return True
     # Explanations about Blender concepts should not trigger live scene reads.
