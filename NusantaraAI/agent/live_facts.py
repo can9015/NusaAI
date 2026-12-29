@@ -594,13 +594,16 @@ def answer_deterministic_query(
 
     collection_words = "collection" in text or "koleksi" in text
     asks_collection_members = collection_words and any(
-        cue in text for cue in ("anggota", "isi", "berisi", "object dalam", "objek dalam", "object di", "objek di")
+        cue in text for cue in (
+            "anggota", "isi", "berisi", "object dalam", "objek dalam",
+            "object di", "objek di", "di collection", "dalam collection",
+        )
     )
     if asks_collection_members:
         collection_answer = _format_collection_members(user_text, live_facts)
         if collection_answer is not None:
             return collection_answer
-    if collection_words and any(cue in text for cue in ("object", "objek")):
+    if collection_words:
         object_answer = _format_object_collection_membership(user_text, live_facts)
         if object_answer is not None:
             return object_answer
