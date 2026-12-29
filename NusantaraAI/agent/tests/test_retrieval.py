@@ -147,8 +147,8 @@ class RetrievalTests(unittest.TestCase):
                 "Import a GLB file into Blender and inspect the imported objects.",
                 top_k=5,
             )
-            titles = [str(hit["source_title"]).casefold() for hit in hits]
-            self.assertTrue(any("import scene operators" in title for title in titles))
+            paths = [str(hit["source_path"]).replace("\\", "/").casefold() for hit in hits]
+            self.assertTrue(any(path.endswith("/import_scene.md") for path in paths))
 
 
 if __name__ == "__main__":
