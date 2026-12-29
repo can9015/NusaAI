@@ -131,15 +131,6 @@ class BlenderMCP:
             if candidate in properties:
                 return {candidate: object_name}
 
-        required_string_fields = [
-            key for key in required
-            if key in properties
-            and isinstance(properties[key], dict)
-            and properties[key].get("type") == "string"
-        ]
-        if len(required_string_fields) == 1:
-            return {required_string_fields[0]: object_name}
-
         raise RuntimeError(
             "Skema get_object_detail_summary tidak memiliki parameter nama object "
             "yang dapat diidentifikasi dengan aman."
