@@ -44,6 +44,11 @@ class ResponseGuardTests(unittest.TestCase):
         self.assertTrue(is_obviously_incomplete(answer))
         self.assertEqual(remove_trailing_incomplete_marker(answer), "## Struktur koleksi")
 
+    def test_unfinished_clause_and_short_unpunctuated_tail_are_detected(self):
+        self.assertTrue(is_obviously_incomplete("Jalur akses akan menjadi"))
+        self.assertTrue(is_obviously_incomplete("Gunakan template"))
+        self.assertTrue(is_obviously_incomplete("## Tahap berikutnya"))
+
     def test_completed_markdown_bullet_is_not_flagged(self):
         answer = "## Struktur koleksi\n* Koleksi utama berisi subkoleksi."
         self.assertFalse(is_obviously_incomplete(answer))
