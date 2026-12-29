@@ -225,9 +225,9 @@ def strip_misassigned_gltf_import_options(answer: str) -> tuple[str, int]:
         has_export_operator = "bpy.ops.export_scene.gltf" in lowered or "export_scene.gltf" in lowered
         has_import_only_option = "import_pack_images" in lowered or "merge_vertices" in lowered
         explicitly_correct = bool(re.search(
-            r"(?:opsi|parameter)\s+(?:impor|import)|"
-            r"(?:impor|import).{0,50}(?:bukan|not).{0,50}(?:opsi|parameter).{0,20}(?:ekspor|export)|"
-            r"(?:bukan|not).{0,50}(?:opsi|parameter).{0,20}(?:ekspor|export)",
+            r"\b(?:opsi|parameter)\s+(?:impor|import)\b|"
+            r"\b(?:impor|import).{0,50}\b(?:bukan|not)\b.{0,50}\b(?:opsi|parameter)\b.{0,20}\b(?:ekspor|export)\b|"
+            r"\b(?:bukan|not)\b.{0,50}\b(?:opsi|parameter)\b.{0,20}\b(?:ekspor|export)\b",
             lowered,
         ))
         if has_export_operator and has_import_only_option and not explicitly_correct:

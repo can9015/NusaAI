@@ -159,5 +159,15 @@ class ResponseGuardTests(unittest.TestCase):
         self.assertEqual(cleaned, answer)
 
 
+    def test_export_operator_with_correct_import_option_explanation_is_preserved(self):
+        answer = (
+            "Operator bpy.ops.export_scene.gltf digunakan untuk ekspor. "
+            "import_pack_images adalah opsi impor, bukan opsi ekspor."
+        )
+        cleaned, count = strip_misassigned_gltf_import_options(answer)
+        self.assertEqual(count, 0)
+        self.assertEqual(cleaned, answer)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
