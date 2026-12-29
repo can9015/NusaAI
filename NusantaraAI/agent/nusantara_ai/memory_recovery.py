@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 import uuid
 from datetime import datetime, timezone
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
@@ -61,7 +62,7 @@ def audit_memory_database(db_path: str | Path, project_id: str | None = None) ->
         return report
 
     try:
-        with _readonly_connection(path) as conn:
+        with closing(_readonly_connection(path)) as conn:
             report["integrity"] = conn.execute("PRAGMA integrity_check").fetchone()[0]
             tables = {
                 row["name"] for row in conn.execute(
