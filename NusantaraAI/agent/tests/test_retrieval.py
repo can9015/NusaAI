@@ -56,9 +56,9 @@ class RetrievalTests(unittest.TestCase):
             kb = KnowledgeBase(root / "kb.sqlite3")
             kb.index_path(docs, version="Blender 5.3 Manual")
             hits = HybridRetriever(kb).search("terrain village layout collection", top_k=5)
-            paths = [hit["source_path"] for hit in hits]
-            self.assertIn("terrain_layout.md", paths)
-            self.assertNotIn("asset_library.md", paths)
+            paths = [str(hit["source_path"]).replace("\\", "/") for hit in hits]
+            self.assertTrue(any(path.endswith("/terrain_layout.md") for path in paths))
+            self.assertFalse(any(path.endswith("/asset_library.md") for path in paths))
 
     def test_broad_conceptual_query_does_not_retrieve_unrelated_api_pages(self):
         with tempfile.TemporaryDirectory() as temp:
