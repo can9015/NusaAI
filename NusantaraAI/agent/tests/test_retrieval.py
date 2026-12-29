@@ -101,12 +101,12 @@ class RetrievalTests(unittest.TestCase):
             docs = root / "docs"
             docs.mkdir()
             (docs / "export_scene.md").write_text(
-                "# Export Scene Operators\\n\\n"
+                "# Export Scene Operators\n\n"
                 "Blender glTF export scene operator writes GLB files and exports mesh data.",
                 encoding="utf-8",
             )
             (docs / "fluid_domain.md").write_text(
-                "# FluidDomainSettings\\n\\n"
+                "# FluidDomainSettings\n\n"
                 "This unrelated fluid domain page mentions mesh, material, collision, "
                 "scene, GLB, export, import, runtime and texture many times.",
                 encoding="utf-8",

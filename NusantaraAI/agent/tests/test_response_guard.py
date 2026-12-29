@@ -93,7 +93,7 @@ class ResponseGuardTests(unittest.TestCase):
 
     def test_conceptual_collection_and_object_scene_language_is_not_removed(self):
         answer = (
-            "Collection mengelompokkan object dalam scene assembly.\\n"
+            "Collection mengelompokkan object dalam scene assembly.\n"
             "Satu object dapat menjadi anggota beberapa Collection dalam scene yang sama."
         )
         cleaned, count = strip_unverified_scene_state_claims(answer, live_facts_read=False)
@@ -109,14 +109,14 @@ class ResponseGuardTests(unittest.TestCase):
 
     def test_continuation_duplicate_heading_and_paragraph_are_removed(self):
         previous = (
-            "Bagian sebelumnya.\\n\\n"
-            "### 7. Persiapan LOD\\n\\n"
+            "Bagian sebelumnya.\n\n"
+            "### 7. Persiapan LOD\n\n"
             "Sistem LOD merupakan bagian dari optimasi runtime."
         )
         continuation = (
-            "### 7. Persiapan LOD\\n\\n"
-            "Sistem LOD merupakan bagian dari optimasi runtime.\\n\\n"
-            "### 8. Export GLB\\n\\n"
+            "### 7. Persiapan LOD\n\n"
+            "Sistem LOD merupakan bagian dari optimasi runtime.\n\n"
+            "### 8. Export GLB\n\n"
             "Validasi dilakukan di runtime."
         )
         merged = merge_continuation(previous, continuation)
