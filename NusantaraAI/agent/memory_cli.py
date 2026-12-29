@@ -47,8 +47,8 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
     settings = Settings()
-    project_id = project_id or settings.project_id
-    project_name = project_name or settings.project_name
+    project_id = args.project_id or settings.project_id
+    project_name = args.project_name or settings.project_name
     db_path = Path(args.db).expanduser().resolve() if args.db else settings.memory_db
 
     if args.command == "init":
@@ -82,7 +82,7 @@ def main() -> int:
         path = Path(args.file)
         facts = load_scene_facts(path)
         result = memory.save_scene_snapshot(
-            args.project_id, facts, store_duplicate=args.keep_duplicate
+            project_id, facts, store_duplicate=args.keep_duplicate
         )
         print("[OK] Snapshot lolos validasi.")
         print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -92,16 +92,16 @@ def main() -> int:
         return 0
 
     if args.command == "status":
-        print(json.dumps(memory.status(args.project_id), ensure_ascii=False, indent=2))
+        print(json.dumps(memory.status(project_id), ensure_ascii=False, indent=2))
         return 0
 
     if args.command == "context":
-        print(memory.build_context_packet(args.project_id, max_chars=args.max_chars))
+        print(memory.build_context_packet(project_id, max_chars=args.max_chars))
         return 0
 
     if args.command == "decision":
         decision_id = memory.add_decision(
-            args.project_id,
+            project_id,
             category=args.category,
             title=args.title,
             content=args.content,
@@ -113,7 +113,7 @@ def main() -> int:
 
     if args.command == "task":
         task_id = memory.add_task(
-            args.project_id,
+            project_id,
             title=args.title,
             description=args.description,
         )
