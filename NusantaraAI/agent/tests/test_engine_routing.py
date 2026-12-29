@@ -95,7 +95,7 @@ class EngineRoutingTests(unittest.TestCase):
             {
                 "role": "assistant",
                 "content": (
-                    "DETAIL OBJECT LIVE dari Blender MCP: Cube\\n"
+                    "DETAIL OBJECT LIVE dari Blender MCP: Cube\n"
                     "- Dimensions (nilai dari MCP): [2.0, 2.0, 2.0]"
                 ),
             },
