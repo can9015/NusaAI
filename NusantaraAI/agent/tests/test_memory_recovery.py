@@ -13,6 +13,7 @@ from nusantara_ai.memory_recovery import (
     build_recovery_context,
     import_historical_snapshot,
     import_recovery_manifest,
+    initialize_memory_database,
 )
 
 
@@ -84,6 +85,19 @@ class MemoryRecoveryTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             AgentEngine(settings)
         self.assertFalse(missing.exists())
+
+    def test_explicit_init_never_overwrites_existing_database(self):
+        with self.assertRaises(FileExistsError):
+            initialize_memory_database(self.db, "p1", "Replacement", confirmed=True)
+
+        new_db = self.root / "new-project" / "memory.sqlite3"
+        with self.assertRaises(PermissionError):
+            initialize_memory_database(new_db, "new-project", "New Project", confirmed=False)
+        report = initialize_memory_database(
+            new_db, "new-project", "New Project", confirmed=True,
+        )
+        self.assertTrue(report["safe_to_open"])
+        self.assertTrue(new_db.is_file())
 
     def test_historical_snapshot_requires_confirmation_and_is_idempotent(self):
         snapshot = self.root / "historical.json"
