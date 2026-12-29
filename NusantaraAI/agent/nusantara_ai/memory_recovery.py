@@ -12,6 +12,7 @@ from typing import Any
 from urllib.parse import quote
 
 from scene_facts import fingerprint_scene_facts, load_scene_facts, summarize_scene_facts
+from project_memory import ProjectMemory
 
 
 CORE_TABLES = {
@@ -111,6 +112,36 @@ def audit_memory_database(db_path: str | Path, project_id: str | None = None) ->
         report["status"] = "sqlite_error"
         report["error"] = f"{type(exc).__name__}: {exc}"
         return report
+
+
+def initialize_memory_database(
+    db_path: str | Path,
+    project_id: str,
+    project_name: str,
+    *,
+    confirmed: bool = False,
+) -> dict[str, Any]:
+    """Create a brand-new Memory DB only after an explicit, non-overwrite confirmation."""
+    if not confirmed:
+        raise PermissionError("Pembuatan database baru memerlukan --confirm-new eksplisit.")
+    if not project_id.strip() or not project_name.strip():
+        raise ValueError("Project ID dan nama project wajib diisi.")
+    path = Path(db_path).expanduser().resolve()
+    if path.exists():
+        raise FileExistsError(
+            f"Database sudah ada dan tidak akan ditimpa: {path}. Gunakan memory-audit atau recovery."
+        )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # Exclusive creation closes the race where another process creates the target
+    # after the existence check. A partially initialized file is retained for audit.
+    with path.open("xb"):
+        pass
+    memory = ProjectMemory(path)
+    memory.ensure_project(project_id.strip(), project_name.strip())
+    report = audit_memory_database(path, project_id.strip())
+    if not report.get("safe_to_open"):
+        raise RuntimeError("Database baru gagal pemeriksaan setelah inisialisasi: " + _json(report))
+    return report
 
 
 def backup_memory_database(db_path: str | Path, backup_dir: str | Path | None = None) -> Path:
