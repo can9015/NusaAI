@@ -1,0 +1,36 @@
+"""Universal memory protocols.
+
+These protocols define the stable boundary used by the universal agent. A skill
+may provide a domain-specific adapter without making the core import its code.
+"""
+from __future__ import annotations
+
+from typing import Any, Protocol, runtime_checkable
+
+
+@runtime_checkable
+class ConversationStore(Protocol):
+    def append_exchange(self, prompt: str, answer: str, *, intent: str = "") -> None: ...
+    def build_messages(
+        self, query: str, *, max_messages: int = 10, max_chars: int = 5200
+    ) -> list[dict[str, str]]: ...
+    def build_requirements_context(self, query: str, *, max_chars: int = 2200) -> str: ...
+    def recent_user_prompts(self, limit: int = 2) -> list[str]: ...
+    def start_new_conversation(self) -> str: ...
+    def stats(self) -> dict[str, Any]: ...
+
+
+@runtime_checkable
+class ProjectMemoryStore(Protocol):
+    """Minimal universal project memory contract used by orchestration layers."""
+
+    def status(self, project_id: str) -> dict[str, Any]: ...
+    def build_context_packet(self, project_id: str, *, max_chars: int = 9000) -> str: ...
+    def add_event(
+        self, project_id: str, event_type: str, summary: str, payload: dict[str, Any] | None = None
+    ) -> str: ...
+    def add_task(
+        self, project_id: str, *, title: str, description: str,
+        status: str = "planned", dependencies: list[str] | None = None
+    ) -> str: ...
+    def update_task(self, project_id: str, task_id: str, **changes: Any) -> None: ...

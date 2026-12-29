@@ -14,7 +14,7 @@ from .live_facts import (
     extract_live_facts,
     format_live_object_detail,
 )
-from project_memory import ProjectMemory
+from .memory.project import ProjectMemory
 
 from .api_registry import APISymbolRegistry
 from .mcp import BlenderMCP
@@ -25,8 +25,8 @@ from ...core.conversation import ConversationStateStore
 from .cognitive import audit_plan, modeling_capabilities_report
 from .evidence import validate_answer
 from .execution import ExecutionEngine, validate_approved_plan
-from ...memory_ext import MemoryExtensions
-from ...memory_recovery import audit_memory_database, build_recovery_context
+from .memory.extensions import MemoryExtensions
+from .memory.recovery import audit_memory_database, build_recovery_context
 from .router import (
     Intent,
     IntentDecision,

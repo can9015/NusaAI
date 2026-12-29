@@ -117,14 +117,28 @@ The first registry foundation is being introduced:
 - the Blender skill manifest and its own instruction/test package;
 - the backend status response exposes registered skill metadata.
 
-The initial registry foundation is active. The existing Blender runtime,
-MCP adapter, intent router, and response guard have now been relocated into
-`skills/blender/`. Persistent conversation storage has moved into
-`core/conversation.py`. Old import paths remain as compatibility façades for
-the CLI, desktop API, and existing tests.
+The universal registry foundation is active. The following Blender
+subsystems have been relocated into `skills/blender/`:
 
-The Blender planner, API registry, retrieval, fixed execution templates,
-evidence validator, documentation synchronizer, project memory extensions,
-and verification modules remain in their existing locations for the next
-compatibility-preserving moves. No Blender connection or execution behavior
-has been intentionally changed.
+- Runtime orchestration, MCP adapter, Blender intent router, and response guard.
+- API registry, planner, fixed execution templates, evidence validation,
+  verification, and cognitive plan critic/evaluation.
+- Blender documentation synchronizer, retrieval, API catalog, local knowledge
+  database, live facts, and scene facts.
+- Blender project/scene memory, modeling plan/checkpoint/execution audit
+  extensions, and recovery helpers under `skills/blender/memory/`.
+
+Persistent conversation storage and vendor-neutral memory protocols live in
+`core/`. Old root/package import paths remain as compatibility façades for
+the CLI, desktop API, and established tests.
+
+These moves preserve the existing SQLite filenames and schemas. No Blender
+MCP tool names, arguments, preflight ordering, live-facts formatting,
+plan schema, approval checks, fixed action templates, or verifier comparisons
+have been intentionally changed. Live Blender behavior still requires a
+workstation smoke test; CI validates import and unit contracts only.
+
+The next Phase 1 boundary is to introduce a generic core runtime and make the
+Blender skill lifecycle optional for universal chat. The current Blender
+runtime still requires Blender MCP when connected; it has not yet been
+decoupled.

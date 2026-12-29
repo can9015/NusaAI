@@ -42,6 +42,15 @@ from scene_facts import fingerprint_scene_facts as compatibility_fingerprint_sce
 from nusantara_ai.skills.blender.scene_facts import fingerprint_scene_facts
 
 
+
+from project_memory import ProjectMemory as CompatibilityProjectMemory
+from nusantara_ai.skills.blender.memory.project import ProjectMemory
+from nusantara_ai.memory_ext import MemoryExtensions as CompatibilityMemoryExtensions
+from nusantara_ai.skills.blender.memory.extensions import MemoryExtensions
+from nusantara_ai.memory_recovery import audit_memory_database as compatibility_audit_memory
+from nusantara_ai.skills.blender.memory.recovery import audit_memory_database
+
+
 class BlenderPackageBoundaryTests(unittest.TestCase):
     def test_legacy_engine_import_resolves_to_relocated_runtime(self):
         self.assertIs(CompatibilityAgentEngine, BlenderAgentEngine)
@@ -92,6 +101,16 @@ class BlenderPackageBoundaryTests(unittest.TestCase):
 
     def test_legacy_scene_facts_import_resolves_to_blender_skill(self):
         self.assertIs(compatibility_fingerprint_scene_facts, fingerprint_scene_facts)
+
+
+    def test_legacy_project_memory_import_resolves_to_skill_store(self):
+        self.assertIs(CompatibilityProjectMemory, ProjectMemory)
+
+    def test_legacy_memory_extensions_import_resolves_to_skill_store(self):
+        self.assertIs(CompatibilityMemoryExtensions, MemoryExtensions)
+
+    def test_legacy_memory_recovery_import_resolves_to_skill_module(self):
+        self.assertIs(compatibility_audit_memory, audit_memory_database)
 
     def test_legacy_conversation_import_resolves_to_core_store(self):
         self.assertIs(CompatibilityConversationStore, ConversationStateStore)
