@@ -163,8 +163,8 @@ def normalize_asset_pipeline_claims(answer: str) -> tuple[str, int]:
     rules = (
         (
             re.compile(
-                r"[^.!?\\n]*(?:automatic batching|batching otomatis)[^.!?\\n]*"
-                r"(?:glb|gltf|ekspor|export)[^.!?\\n]*[.!?]?",
+                r"[^.!?\n]*(?:automatic batching|batching otomatis)[^.!?\n]*"
+                r"(?:glb|gltf|ekspor|export)[^.!?\n]*[.!?]?",
                 re.IGNORECASE,
             ),
             "Ekspor GLB/glTF bukan automatic batching dan tidak menjamin satu draw call. "
@@ -173,8 +173,8 @@ def normalize_asset_pipeline_claims(answer: str) -> tuple[str, int]:
         ),
         (
             re.compile(
-                r"[^.!?\\n]*(?:Blender[^.!?\\n]*LOD Groups|LOD Groups[^.!?\\n]*Blender)"
-                r"[^.!?\\n]*[.!?]?",
+                r"[^.!?\n]*(?:Blender[^.!?\n]*LOD Groups|LOD Groups[^.!?\n]*Blender)"
+                r"[^.!?\n]*[.!?]?",
                 re.IGNORECASE,
             ),
             "Jangan mengasumsikan Blender memiliki LOD Groups bawaan atau menjalankan pergantian LOD runtime. "
@@ -183,8 +183,8 @@ def normalize_asset_pipeline_claims(answer: str) -> tuple[str, int]:
         ),
         (
             re.compile(
-                r"[^.!?\\n]*(?:sculpting|sculpt)[^.!?\\n]*"
-                r"(?:tidak mengubah|tidak merubah|does not change)[^.!?\\n]*topolog(?:i|y)[^.!?\\n]*[.!?]?",
+                r"[^.!?\n]*(?:sculpting|sculpt)[^.!?\n]*"
+                r"(?:tidak mengubah|tidak merubah|does not change)[^.!?\n]*topolog(?:i|y)[^.!?\n]*[.!?]?",
                 re.IGNORECASE,
             ),
             "Sculpting dapat mengubah geometri dan topology. Pertahankan source low-poly, kerjakan high-poly pada "
@@ -192,7 +192,7 @@ def normalize_asset_pipeline_claims(answer: str) -> tuple[str, int]:
         ),
         (
             re.compile(
-                r"[^.!?\\n]*instancing[^.!?\\n]*(?:satu|one)\\s+(?:buah\\s+)?draw call[^.!?\\n]*[.!?]?",
+                r"[^.!?\n]*instancing[^.!?\n]*(?:satu|one)\s+(?:buah\s+)?draw call[^.!?\n]*[.!?]?",
                 re.IGNORECASE,
             ),
             "Instancing dapat mengurangi overhead untuk banyak object serupa, tetapi tidak menjamin satu draw call. "
@@ -200,8 +200,8 @@ def normalize_asset_pipeline_claims(answer: str) -> tuple[str, int]:
         ),
         (
             re.compile(
-                r"[^.!?\\n]*collision[^.!?\\n]*(?:dikenali oleh engine|engine[^.!?\\n]*(?:mengenali|recognizes|recognises)|"
-                r"otomatis menjadi collider|automatically becomes a collider)[^.!?\\n]*[.!?]?",
+                r"[^.!?\n]*collision[^.!?\n]*(?:dikenali oleh engine|engine[^.!?\n]*(?:mengenali|recognizes|recognises)|"
+                r"otomatis menjadi collider|automatically becomes a collider)[^.!?\n]*[.!?]?",
                 re.IGNORECASE,
             ),
             "Mesh atau metadata collision di GLB tidak otomatis menjadi Collider/RigidBody aktif. "
