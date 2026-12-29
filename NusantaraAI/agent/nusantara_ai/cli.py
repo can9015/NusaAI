@@ -13,6 +13,13 @@ from .config import Settings
 from .docs_sync import sync_official_docs
 from .engine import AgentEngine
 from .retrieval import HybridRetriever, OllamaEmbedder
+from .memory_recovery import (
+    audit_memory_database,
+    import_historical_snapshot,
+    import_recovery_manifest,
+    preview_recovery_manifest,
+    preview_snapshot,
+)
 
 
 def _print(value: Any) -> None:
@@ -77,6 +84,47 @@ def cmd_doctor(settings: Settings) -> int:
         return 0 if coverage.get("verified_signatures", 0) == coverage.get("required", 0) else 2
     finally:
         kb.close()
+
+
+def cmd_memory_audit(settings: Settings) -> int:
+    report = audit_memory_database(settings.memory_db, settings.project_id)
+    _print(report)
+    return 0 if report.get("safe_to_open") else 2
+
+
+def cmd_memory_import_snapshot(args: argparse.Namespace, settings: Settings) -> int:
+    report = audit_memory_database(settings.memory_db, settings.project_id)
+    if not report.get("safe_to_open"):
+        _print({"status": "blocked", "reason": "Database tidak lolos audit read-only.", "audit": report})
+        return 2
+    preview = preview_snapshot(args.path)
+    _print({"mode": "commit" if args.confirm else "dry_run", "project_id": settings.project_id, "source_ref": args.source_ref, "preview": preview})
+    if not args.confirm:
+        print("DRY RUN: tidak ada database yang diubah. Tambahkan --confirm setelah memeriksa sumber dan preview.")
+        return 0
+    result = import_historical_snapshot(
+        settings.memory_db, settings.project_id, args.path,
+        source_ref=args.source_ref, confirmed=True,
+    )
+    _print(result)
+    return 0
+
+
+def cmd_memory_import_manifest(args: argparse.Namespace, settings: Settings) -> int:
+    report = audit_memory_database(settings.memory_db, settings.project_id)
+    if not report.get("safe_to_open"):
+        _print({"status": "blocked", "reason": "Database tidak lolos audit read-only.", "audit": report})
+        return 2
+    preview = preview_recovery_manifest(args.path, settings.project_id)
+    _print({"mode": "commit" if args.confirm else "dry_run", "preview": preview})
+    if not args.confirm:
+        print("DRY RUN: tidak ada database yang diubah. Periksa status dan isi manifest sebelum menambahkan --confirm.")
+        return 0
+    result = import_recovery_manifest(
+        settings.memory_db, settings.project_id, args.path, confirmed=True,
+    )
+    _print(result)
+    return 0
 
 
 async def run_interactive(settings: Settings) -> int:
@@ -176,6 +224,14 @@ def main(argv: list[str] | None = None) -> int:
     search.add_argument("query", nargs="+")
     search.add_argument("--top-k", type=int, default=6)
     sub.add_parser("doctor", help="Periksa kesehatan Knowledge Brain")
+    sub.add_parser("memory-audit", help="Audit database Memory Brain tanpa membuat/mengubah database")
+    memory_snapshot = sub.add_parser("memory-import-snapshot", help="Import snapshot scene historis dengan provenance")
+    memory_snapshot.add_argument("--path", required=True, help="Path file JSON snapshot")
+    memory_snapshot.add_argument("--source-ref", required=True, help="Asal snapshot, misalnya commit Git dan path")
+    memory_snapshot.add_argument("--confirm", action="store_true", help="Backup database lalu import; tanpa flag hanya dry-run")
+    memory_manifest = sub.add_parser("memory-import-manifest", help="Pulihkan decision/task dari manifest terverifikasi")
+    memory_manifest.add_argument("--path", required=True, help="Path manifest JSON")
+    memory_manifest.add_argument("--confirm", action="store_true", help="Backup database lalu import; tanpa flag hanya dry-run")
     embeddings = sub.add_parser("embeddings", help="Bangun indeks semantic opsional melalui Ollama")
     embeddings.add_argument("--limit", type=int, default=0)
     embeddings.add_argument("--batch-size", type=int, default=24)
@@ -194,6 +250,12 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_search(argparse.Namespace(query=" ".join(args.query), top_k=args.top_k), settings)
     if args.command == "doctor":
         return cmd_doctor(settings)
+    if args.command == "memory-audit":
+        return cmd_memory_audit(settings)
+    if args.command == "memory-import-snapshot":
+        return cmd_memory_import_snapshot(args, settings)
+    if args.command == "memory-import-manifest":
+        return cmd_memory_import_manifest(args, settings)
     if args.command == "embeddings":
         if not settings.embedding_model:
             print("Set NUSA_EMBED_MODEL terlebih dahulu, misalnya model embedding yang sudah di-pull di Ollama.", file=sys.stderr)
