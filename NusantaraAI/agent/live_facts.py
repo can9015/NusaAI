@@ -327,11 +327,28 @@ def _format_collection_members(user_text: str, facts: dict[str, Any]) -> str | N
     matches = [
         item for item in _flatten_collection_tree(facts.get("collections", []))
         if item.get("name")
+        and _normalize_task_match(str(item["name"])) != "collection"
         and f" {_normalize_task_match(str(item['name']))} " in query
     ]
     if not matches:
+        # A generic Collection name can still be queried when no more specific
+        # name appears in the prompt.
+        matches = [
+            item for item in _flatten_collection_tree(facts.get("collections", []))
+            if item.get("name")
+            and f" {_normalize_task_match(str(item['name']))} " in query
+        ]
+    if not matches:
         return None
-    item = matches[-1]
+    # Prefer the most specific full name when a query contains both the
+    # generic word "Collection" and an actual name such as "AI_QWEN_TEST".
+    item = max(
+        matches,
+        key=lambda value: (
+            len(_normalize_task_match(str(value.get("name", ""))).split()),
+            len(_normalize_task_match(str(value.get("name", "")))),
+        ),
+    )
     lines = [
         f"Anggota langsung Collection LIVE: {item.get('name')}",
         f"- Path: {' / '.join(item.get('path', []))}",
