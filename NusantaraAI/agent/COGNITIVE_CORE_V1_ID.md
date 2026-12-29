@@ -8,7 +8,7 @@ Cognitive Core v1 adds persistent conversation history, a verbatim user-requirem
 
 The conversation database is stored separately at runtime/conversation_state.sqlite3. It does not migrate, rewrite, or import into the existing Memory Brain or Knowledge Brain databases. If its integrity check fails, the agent falls back to the existing in-memory history and reports a warning; it does not overwrite the damaged file.
 
-Set NUSA_CONVERSATION_ID to select a named conversation thread. The default is default. The CLI command /newchat starts an isolated new thread without deleting earlier conversation history.
+Set NUSA_CONVERSATION_ID to select a named conversation thread. The active thread selection is persisted across CLI restarts. The CLI command /newchat starts an isolated new thread without deleting earlier conversation history.
 
 ## Offline evaluation
 

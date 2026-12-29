@@ -1,7 +1,6 @@
 import unittest
 
-from nusantara_ai.cognitive_core import audit_plan, run_cognitive_evaluation
-from nusantara_ai.capabilities import modeling_capabilities_report
+from nusantara_ai.cognitive_core import audit_plan, modeling_capabilities_report, run_cognitive_evaluation
 
 
 def valid_plan():

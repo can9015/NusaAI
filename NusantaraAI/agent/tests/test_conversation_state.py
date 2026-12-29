@@ -54,6 +54,16 @@ class ConversationStateTests(unittest.TestCase):
             store.conversation_id = old_id
             self.assertIn("Jangan ubah ukuran rumah.", store.build_requirements_context())
 
+    def test_active_thread_survives_store_reopen(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / "state.sqlite3"
+            first = ConversationStateStore(db, "p1", "thread1")
+            first.append_exchange("Jangan ubah ukuran rumah.", "Dicatat.")
+            active_id = first.start_new_conversation()
+            reopened = ConversationStateStore(db, "p1", "thread1")
+            self.assertEqual(reopened.conversation_id, active_id)
+            self.assertEqual(reopened.build_requirements_context(), "")
+
     def test_context_obeys_message_and_character_budgets(self):
         with tempfile.TemporaryDirectory() as temp:
             store = ConversationStateStore(Path(temp) / "state.sqlite3", "p1", "thread1")

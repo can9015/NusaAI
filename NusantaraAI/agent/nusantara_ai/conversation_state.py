@@ -122,10 +122,52 @@ class ConversationStateStore:
                     ON conversation_requirements(project_id, conversation_id, id)
                     """
                 )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS conversation_threads (
+                        project_id TEXT NOT NULL,
+                        base_conversation_id TEXT NOT NULL,
+                        active_conversation_id TEXT NOT NULL,
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY(project_id, base_conversation_id)
+                    )
+                    """
+                )
+                active_row = conn.execute(
+                    """
+                    SELECT active_conversation_id FROM conversation_threads
+                    WHERE project_id=? AND base_conversation_id=?
+                    """,
+                    (self.project_id, self._base_conversation_id),
+                ).fetchone()
+                if active_row:
+                    self.conversation_id = str(active_row["active_conversation_id"])
+                else:
+                    conn.execute(
+                        """
+                        INSERT INTO conversation_threads
+                            (project_id, base_conversation_id, active_conversation_id)
+                        VALUES (?, ?, ?)
+                        """,
+                        (self.project_id, self._base_conversation_id, self.conversation_id),
+                    )
 
     def start_new_conversation(self) -> str:
-        """Start an isolated thread without deleting any previous conversation."""
-        self.conversation_id = f"{self._base_conversation_id}-{uuid.uuid4().hex[:10]}"
+        """Start and persist an isolated thread without deleting previous history."""
+        new_id = f"{self._base_conversation_id}-{uuid.uuid4().hex[:10]}"
+        with self._lock, self._db() as conn:
+            conn.execute(
+                """
+                INSERT INTO conversation_threads
+                    (project_id, base_conversation_id, active_conversation_id, updated_at)
+                VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+                ON CONFLICT(project_id, base_conversation_id) DO UPDATE SET
+                    active_conversation_id=excluded.active_conversation_id,
+                    updated_at=CURRENT_TIMESTAMP
+                """,
+                (self.project_id, self._base_conversation_id, new_id),
+            )
+        self.conversation_id = new_id
         return self.conversation_id
 
     def _requirement_statements(self, prompt: str) -> list[str]:
