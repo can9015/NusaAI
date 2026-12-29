@@ -193,7 +193,7 @@ def _flow_answer(knowledge: Any = None) -> str:
 
 
 def _collection_link_comparison(knowledge: Any = None) -> str:
-    return "\\n".join([
+    return "\n".join([
         "## Perbandingan Collection.children.link dan Collection.objects.link",
         "",
         "| API | Target yang ditautkan | Kegunaan |",
