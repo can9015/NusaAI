@@ -139,9 +139,10 @@ class LiveFactsTests(unittest.TestCase):
             "Tampilkan hierarki Collection yang ada di scene Blender saat ini.",
             facts, FakeMemory(), "test",
         )
-        self.assertIn("hierarki dan keanggotaan Collection tidak tersedia", answer.lower())
-        self.assertIn("1 datablock Collection", answer)
-        self.assertIn("tidak boleh dianggap kosong", answer)
+        answer_lower = answer.lower()
+        self.assertIn("hierarki dan keanggotaan collection tidak tersedia", answer_lower)
+        self.assertIn("1 datablock collection", answer_lower)
+        self.assertIn("bukan bukti bahwa collection kosong", answer_lower)
 
     def test_object_detail_formatter_only_displays_reported_properties(self):
         detail = {
