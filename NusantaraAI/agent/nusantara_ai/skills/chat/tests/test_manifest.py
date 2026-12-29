@@ -8,11 +8,16 @@ from nusantara_ai.core.skills import SkillRegistry
 class GeneralSkillManifestTests(unittest.TestCase):
     def test_chat_and_code_are_registered_as_separate_skills(self):
         registry = SkillRegistry([CHAT, CODE])
-        self.assertEqual(registry.get("chat").skill_id, "chat")
-        self.assertEqual(registry.get("code").skill_id, "code")
-        self.assertIn("chat.respond", registry.get("chat").capabilities)
-        self.assertIn("code.generate", registry.get("code").capabilities)
-        self.assertNotEqual(registry.get("chat").instruction_file, registry.get("code").instruction_file)
+        chat = registry.get("chat")
+        code = registry.get("code")
+        self.assertEqual(chat.skill_id, "chat")
+        self.assertEqual(code.skill_id, "code")
+        self.assertIn("chat.respond", chat.capabilities)
+        self.assertIn("code.generate", code.capabilities)
+        self.assertTrue(set(chat.capabilities).isdisjoint(code.capabilities))
+        # Same relative filename is intentional: each instruction lives inside its own skill package.
+        self.assertEqual(chat.instruction_file, "instructions/SKILL.md")
+        self.assertEqual(code.instruction_file, "instructions/SKILL.md")
 
 
 if __name__ == "__main__":
