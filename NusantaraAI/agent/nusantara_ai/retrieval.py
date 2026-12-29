@@ -184,9 +184,14 @@ class HybridRetriever:
             if item.get("match_kind") == "official_api_class_page":
                 relevant.append(item)
                 continue
-            overlap = _relevance_overlap(concepts, item) if concepts else set()
+            # A query containing only generic terms (e.g. "Blender Python API")
+            # has no measurable topical relevance for a specific documentation
+            # page. Do not return arbitrary FTS matches in that case.
+            if not concepts:
+                continue
+            overlap = _relevance_overlap(concepts, item)
             minimum_overlap = min(2, len(concepts))
-            if concepts and len(overlap) < minimum_overlap:
+            if len(overlap) < minimum_overlap:
                 continue
             clone = dict(item)
             clone["query_concepts_matched"] = sorted(overlap)
