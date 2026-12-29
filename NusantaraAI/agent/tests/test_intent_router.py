@@ -109,6 +109,26 @@ class IntentRouterTests(unittest.TestCase):
         planned = classify_intent("Buat jalan akses.")
         self.assertTrue(needs_live_facts("Buat jalan akses.", planned))
 
+    def test_natural_indonesian_scene_inventory_phrases_trigger_live_facts(self):
+        self.assertTrue(needs_live_facts("Sebutkan object yang ada di scene Blender saat ini."))
+        self.assertTrue(needs_live_facts("Tipe masing-masing object dan jumlah keseluruhannya."))
+        self.assertTrue(needs_live_facts("Gunakan hasil pembacaan Blender MCP, bukan snapshot historis."))
+
+    def test_saved_task_title_is_not_misclassified_as_a_modeling_command(self):
+        prompt = 'Apa status task "Tambahkan jalur akses" yang tersimpan?'
+        decision = classify_intent(prompt)
+        self.assertEqual(decision.intent, Intent.DISCUSSION)
+        self.assertEqual(decision.reason, "saved_task_lookup")
+        self.assertFalse(decision.structured_model_request)
+        self.assertFalse(needs_live_facts(prompt))
+        self.assertTrue(needs_project_memory_context(prompt, decision))
+
+    def test_direct_road_command_still_creates_a_reviewable_plan(self):
+        decision = classify_intent("Tambahkan jalur akses.")
+        self.assertEqual(decision.intent, Intent.PLANNING)
+        self.assertTrue(decision.structured_model_request)
+        self.assertTrue(needs_live_facts("Tambahkan jalur akses.", decision))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
