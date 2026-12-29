@@ -255,6 +255,48 @@ class AgentEngine:
         }
         return str(content).strip()
 
+    def _previous_live_detail_provenance_answer(self, prompt: str) -> str | None:
+        """Explain the source of the immediately preceding live object-detail answer."""
+        q = prompt.casefold()
+        asks_source = (
+            "mcp" in q
+            and ("snapshot" in q or "historis" in q)
+            and any(cue in q for cue in ("berasal", "sumber", "asal", "hasil pembacaan"))
+        )
+        if not asks_source:
+            return None
+
+        history = getattr(self, "history", None) or []
+        previous_answer = next(
+            (
+                str(item.get("content", ""))
+                for item in reversed(history)
+                if item.get("role") == "assistant" and item.get("content")
+            ),
+            "",
+        )
+        match = re.search(
+            r"DETAIL OBJECT LIVE dari Blender MCP:\s*([^\r\n]+)",
+            previous_answer,
+            flags=re.IGNORECASE,
+        )
+        if not match:
+            return None
+
+        object_name = match.group(1).strip()
+        object_pattern = r"(?<![A-Za-z0-9_])" + re.escape(object_name.casefold()) + r"(?![A-Za-z0-9_])"
+        if not re.search(object_pattern, q) and "di atas" not in q:
+            return None
+
+        return (
+            f"Ya. Detail object {object_name} pada jawaban tepat sebelumnya berasal dari "
+            "pembacaan live melalui Blender MCP (tool get_object_detail_summary). "
+            "Nilai properti tersebut tidak diambil dari snapshot historis atau SQLite.\n\n"
+            "Batas bukti: jawaban ini mengidentifikasi sumber respons detail terakhir yang tercatat "
+            "di sesi agent. Snapshot historis tetap merupakan catatan terpisah dan tidak digunakan "
+            "untuk mengganti nilai live."
+        )
+
     async def _object_detail_answer(self, prompt: str, facts: dict[str, Any]) -> str | None:
         q = prompt.casefold()
         detail_cues = (
@@ -386,6 +428,18 @@ class AgentEngine:
             }
 
         async with self._turn_lock:
+            provenance_answer = self._previous_live_detail_provenance_answer(prompt)
+            if provenance_answer is not None:
+                self._remember_turn(prompt, provenance_answer)
+                return {
+                    "kind": "answer",
+                    "answer": provenance_answer,
+                    "source": "previous_live_detail_provenance",
+                    "intent": decision.intent.value,
+                    "intent_reason": decision.reason,
+                    "read_only": self.read_only,
+                }
+
             read_live = needs_live_facts(prompt, decision)
             if read_live:
                 facts, live_context = await self._preflight()

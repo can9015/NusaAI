@@ -638,6 +638,19 @@ def answer_deterministic_query(
     if not live_facts.get("available"):
         return None
 
+    asks_source_comparison = (
+        (("bedakan" in text or "perbedaan" in text or "bandingkan" in text)
+         and all(term in text for term in ("live", "snapshot", "memori")))
+        or ("hasil pembacaan" in text and "mcp" in text and "snapshot" in text)
+        or (
+            "mcp" in text
+            and ("snapshot" in text or "historis" in text)
+            and any(cue in text for cue in ("berasal", "sumber", "asal"))
+        )
+    )
+    if asks_source_comparison:
+        return _format_source_distinction(live_facts, memory, project_id)
+
     if "audit" in text and ("scene" in text or "blender" in text):
         return "AUDIT LIVE SCENE (data deterministik MCP)\n\n" + "\n\n".join((
             _format_objects(live_facts),
@@ -685,14 +698,6 @@ def answer_deterministic_query(
 
     if ("task" in text or "tugas" in text) and any(word in text for word in ("aktif", "tersisa", "belum selesai", "planned", "berjalan")):
         return _format_tasks(memory, project_id)
-
-    asks_source_comparison = (
-        (("bedakan" in text or "perbedaan" in text or "bandingkan" in text)
-         and all(term in text for term in ("live", "snapshot", "memori")))
-        or ("hasil pembacaan" in text and "mcp" in text and "snapshot" in text)
-    )
-    if asks_source_comparison:
-        return _format_source_distinction(live_facts, memory, project_id)
 
     if "object terpilih" in text or "selected object" in text or "yang terpilih" in text:
         if live_facts.get("selection_complete"):
