@@ -421,7 +421,12 @@ def answer_deterministic_query(
     if ("task" in text or "tugas" in text) and any(word in text for word in ("aktif", "tersisa", "belum selesai", "planned", "berjalan")):
         return _format_tasks(memory, project_id)
 
-    if ("bedakan" in text or "perbedaan" in text or "bandingkan" in text) and all(term in text for term in ("live", "snapshot", "memori")):
+    asks_source_comparison = (
+        (("bedakan" in text or "perbedaan" in text or "bandingkan" in text)
+         and all(term in text for term in ("live", "snapshot", "memori")))
+        or ("hasil pembacaan" in text and "mcp" in text and "snapshot" in text)
+    )
+    if asks_source_comparison:
         return _format_source_distinction(live_facts, memory, project_id)
 
     if "object terpilih" in text or "selected object" in text or "yang terpilih" in text:
