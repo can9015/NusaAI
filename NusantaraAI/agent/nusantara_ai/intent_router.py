@@ -163,23 +163,39 @@ def needs_live_facts(prompt: str, decision: IntentDecision | None = None) -> boo
     return has_any_phrase(prompt, LIVE_FACT_TERMS)
 
 
+_API_SYMBOL_PATTERN = re.compile(
+    r"\\b(?:bpy(?:\\.[a-z_][a-z0-9_]*){1,}|"
+    r"collection(?:children|objects)\\.link|"
+    r"collection\\.(?:children|objects)\\.link)\\b",
+    re.IGNORECASE,
+)
+
 TECHNICAL_KNOWLEDGE_TERMS = (
-    "blender api", "python api", "bpy", "mesh", "meshes", "vertex", "vertices",
-    "edge", "face", "polygon", "collection", "datablock", "modifier",
-    "material", "shader", "texture", "uv", "lighting", "render", "animation",
-    "armature", "geometry nodes", "camera", "curve", "spline", "bmesh",
-    "node editor", "principled bsdf", "eevee", "cycles",
+    "geometry nodes", "principled bsdf", "shader node tree",
+    "mesh vertices", "mesh topology", "uv unwrap", "bmesh",
+    "modifier stack", "node editor", "eevee", "cycles",
+)
+
+RESEARCH_FOLLOW_UP_CUES = (
+    "tentang", "mengenai", "keduanya", "kedua api", "fungsi keduanya",
+    "bandingkan fungsi", "kapan digunakan", "yang tadi", "tersebut",
+    "lebih detail", "lebih lanjut", "lanjutkan",
 )
 
 
 def needs_knowledge_retrieval(prompt: str, intent: Intent) -> bool:
-    # Knowledge is retrieved only for an explicit technical subject. Broad
-    # village/game planning must not be padded with random API pages.
-    if has_any_phrase(prompt, TECHNICAL_KNOWLEDGE_TERMS):
+    # Broad scene-design terms such as collection, terrain, road, or buildings
+    # are not enough to trigger random API pages. Require an API symbol or a
+    # specific technical concept.
+    if _API_SYMBOL_PATTERN.search(prompt):
         return True
-    # Research without a named technical subject should not query a technical
-    # Blender API corpus and pretend the result is relevant.
-    return False
+    return has_any_phrase(prompt, TECHNICAL_KNOWLEDGE_TERMS)
+
+
+def is_research_followup(prompt: str) -> bool:
+    """Recognize short elliptical follow-ups that continue a research thread."""
+    words = _tokens(prompt)
+    return bool(words) and len(words) <= 18 and has_any_phrase(prompt, RESEARCH_FOLLOW_UP_CUES)
 
 
 def intent_instruction(intent: Intent) -> str:
