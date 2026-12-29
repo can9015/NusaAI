@@ -2,6 +2,7 @@ import unittest
 
 from nusantara_ai.response_guard import (
     is_obviously_incomplete,
+    normalize_known_api_pseudonyms,
     remove_trailing_incomplete_marker,
     strip_unrequested_python_blocks,
     strip_unverified_scene_state_claims,
@@ -75,6 +76,16 @@ class ResponseGuardTests(unittest.TestCase):
         cleaned, count = strip_unrequested_python_blocks("Bahas terrain.", answer)
         self.assertEqual(count, 0)
         self.assertEqual(cleaned, answer)
+
+    def test_known_collection_link_pseudonyms_are_corrected(self):
+        answer = (
+            "Gunakan Collection Objects.link() dan Collection.children.link()."
+        )
+        cleaned, count = normalize_known_api_pseudonyms(answer)
+        self.assertEqual(count, 2)
+        self.assertIn("collection.objects.link(object)", cleaned)
+        self.assertIn("collection.children.link(child_collection)", cleaned)
+        self.assertNotIn("Collection Objects.link()", cleaned)
 
 
 if __name__ == "__main__":
