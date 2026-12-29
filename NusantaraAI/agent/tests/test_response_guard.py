@@ -4,6 +4,7 @@ from nusantara_ai.response_guard import (
     is_obviously_incomplete,
     remove_trailing_incomplete_marker,
     strip_unrequested_python_blocks,
+    strip_unverified_scene_state_claims,
 )
 
 
@@ -52,6 +53,22 @@ class ResponseGuardTests(unittest.TestCase):
     def test_completed_markdown_bullet_is_not_flagged(self):
         answer = "## Struktur koleksi\n* Koleksi utama berisi subkoleksi."
         self.assertFalse(is_obviously_incomplete(answer))
+
+    def test_unverified_live_scene_claim_is_removed_without_live_facts(self):
+        answer = (
+            "Konsepnya dibagi per area. "
+            "Kaitan dengan Live Facts: Saat ini scene Anda memiliki object dasar (Cube, Camera, Light)."
+        )
+        cleaned, count = strip_unverified_scene_state_claims(answer, live_facts_read=False)
+        self.assertEqual(count, 1)
+        self.assertNotIn("Cube, Camera, Light", cleaned)
+        self.assertIn("Live Facts tidak dibaca", cleaned)
+
+    def test_live_scene_claim_is_preserved_when_live_facts_were_read(self):
+        answer = "Scene saat ini memiliki object Cube."
+        cleaned, count = strip_unverified_scene_state_claims(answer, live_facts_read=True)
+        self.assertEqual(count, 0)
+        self.assertEqual(cleaned, answer)
 
     def test_no_code_answer_is_unchanged(self):
         answer = "Jawaban konseptual tanpa kode."
