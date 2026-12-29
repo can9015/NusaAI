@@ -3,6 +3,16 @@ from __future__ import annotations
 import re
 
 
+CODE_NEGATION_CUES = (
+    "jangan kode",
+    "jangan berikan kode",
+    "jangan buat kode",
+    "tanpa kode",
+    "tidak perlu kode",
+    "tidak usah kode",
+    "bukan kode",
+)
+
 CODE_REQUEST_CUES = (
     "contoh kode",
     "tuliskan kode",
@@ -33,6 +43,8 @@ def strip_unrequested_python_blocks(prompt: str, answer: str) -> tuple[str, int]
     if not blocks:
         return answer, 0
     lowered = prompt.casefold()
+    if any(cue in lowered for cue in CODE_NEGATION_CUES):
+        return answer, 0
     if any(cue in lowered for cue in CODE_REQUEST_CUES):
         return answer, 0
 
