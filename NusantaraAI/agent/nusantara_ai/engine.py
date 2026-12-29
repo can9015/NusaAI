@@ -276,7 +276,7 @@ class AgentEngine:
             "",
         )
         match = re.search(
-            r"DETAIL OBJECT LIVE dari Blender MCP:\\s*([^\\r\\n]+)",
+            r"DETAIL OBJECT LIVE dari Blender MCP:\s*([^\r\n]+)",
             previous_answer,
             flags=re.IGNORECASE,
         )
@@ -291,7 +291,7 @@ class AgentEngine:
         return (
             f"Ya. Detail object {object_name} pada jawaban tepat sebelumnya berasal dari "
             "pembacaan live melalui Blender MCP (tool get_object_detail_summary). "
-            "Nilai properti tersebut tidak diambil dari snapshot historis atau SQLite.\\n\\n"
+            "Nilai properti tersebut tidak diambil dari snapshot historis atau SQLite.\n\n"
             "Batas bukti: jawaban ini mengidentifikasi sumber respons detail terakhir yang tercatat "
             "di sesi agent. Snapshot historis tetap merupakan catatan terpisah dan tidak digunakan "
             "untuk mengganti nilai live."
