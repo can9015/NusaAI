@@ -3,11 +3,14 @@ name: Nusantara AI Agent Validation
 on:
   push:
     branches:
+      - main
       - feature/nusaai-brain-hardening-v1
+      - feature/universal-agent-core-v1
   pull_request:
     branches:
       - main
       - feature/nusaai-brain-hardening-v1
+      - feature/universal-agent-core-v1
 
 jobs:
   validate-agent:
@@ -28,6 +31,10 @@ jobs:
         run: uv sync --frozen
       - name: Unit tests
         run: uv run python -m unittest discover -s tests -v
+      - name: Core contract tests
+        run: uv run python -m unittest discover -s nusantara_ai/core/tests -p 'test_*.py' -v
+      - name: Blender skill package tests
+        run: uv run python -m unittest discover -s nusantara_ai/skills/blender/tests -p 'test_*.py' -v
       - name: Compile Python sources
         run: uv run python -m compileall -q .
       - name: Validate CLI entry point

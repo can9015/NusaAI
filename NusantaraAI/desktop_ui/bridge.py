@@ -60,7 +60,17 @@ def stream(payload):
 
 
 def plugins():
-    if not MOCK:
-        _call("/api/status")  # memastikan server dan token benar
-    name = "Simulasi" if MOCK else "Backend NusantaraAI (terhubung)"
-    return [{"name": name, "enabled": True}]
+    if MOCK:
+        return [{"name": "Simulasi", "enabled": True}]
+    status = _call("/api/status")  # memvalidasi server, token, dan daftar skill
+    skills = status.get("skills")
+    if not isinstance(skills, list):
+        raise RuntimeError("Backend belum menyediakan daftar skill yang tervalidasi.")
+    return [
+        {
+            "name": item.get("name") or item.get("id") or "Skill tanpa nama",
+            "enabled": item.get("enabled") is True,
+        }
+        for item in skills
+        if isinstance(item, dict)
+    ]

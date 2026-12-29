@@ -19,6 +19,8 @@ from project_memory import ProjectMemory
 from .api_registry import APISymbolRegistry
 from .blender_mcp import BlenderMCP
 from .config import Settings
+from .core.skills import SkillRegistry
+from .skills.blender.manifest import SKILL_MANIFEST
 from .conversation_state import ConversationStateStore
 from .cognitive_core import audit_plan, modeling_capabilities_report
 from .evidence import validate_answer
@@ -117,6 +119,8 @@ KEAMANAN:
 class AgentEngine:
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or Settings()
+        # Registry metadata is universal; Blender remains the first built-in skill.
+        self.skill_registry = SkillRegistry([SKILL_MANIFEST])
         self.settings.ensure_directories()
         # Do not let ProjectMemory silently create a new empty database when
         # the configured path is wrong or the previous database is missing.
@@ -937,6 +941,7 @@ class AgentEngine:
     def status(self) -> dict[str, Any]:
         return {
             "connected": self.connected,
+            "skills": self.skill_registry.to_list(),
             "model": self.settings.model,
             "project_id": self.settings.project_id,
             "read_only": self.read_only,
