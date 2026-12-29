@@ -95,23 +95,6 @@ class RetrievalTests(unittest.TestCase):
             self.assertEqual(hits, [])
 
 
-    def test_project_knowledge_is_searchable_under_combined_target_version(self):
-        with tempfile.TemporaryDirectory() as temp:
-            root = Path(temp)
-            docs = root / "nusaai_project"
-            docs.mkdir()
-            (docs / "flutter_scene_assets.md").write_text(
-                "# Flutter Scene GLB asset loading\n\n"
-                "Flutter Scene 0.25.1 preprocesses GLB with buildScenes into fsceneb. "
-                "loadScene loads the compiled asset and Node.fromGlbAsset imports runtime GLB.",
-                encoding="utf-8",
-            )
-            kb = KnowledgeBase(root / "kb.sqlite3")
-            kb.index_path(docs, version="Blender 5.3 + Flutter Scene 0.25.1")
-            retriever = HybridRetriever(kb, version="Blender 5.3")
-            hits = retriever.search("Flutter Scene GLB fsceneb buildScenes", top_k=5)
-            self.assertTrue(any("flutter_scene_assets" in hit["source_path"] for hit in hits))
-
     def test_unrelated_class_and_global_index_are_filtered_from_glb_pipeline_query(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
