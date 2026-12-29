@@ -491,6 +491,11 @@ class AgentEngine:
                     continuation = await self._ollama_chat(continuation_messages)
                     continuation_meta = getattr(self, "_last_chat_metadata", {})
                     answer = partial_answer + ("\n" + continuation if continuation else "")
+                    if not continuation.strip():
+                        answer += (
+                            "\n\n[PERINGATAN GENERASI] Permintaan melanjutkan menghasilkan jawaban kosong. "
+                            "Bagian sebelumnya mungkin belum lengkap."
+                        )
                     second_reason = str(continuation_meta.get("done_reason") or "").casefold()
                     second_count = continuation_meta.get("eval_count")
                     second_hit_limit = second_reason in {"length", "max_tokens", "token_limit"}
