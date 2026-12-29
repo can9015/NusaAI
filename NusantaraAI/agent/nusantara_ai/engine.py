@@ -566,7 +566,7 @@ class AgentEngine:
                 final_hit_limit = final_reason in {"length", "max_tokens", "token_limit"}
                 if isinstance(final_count, int) and final_count >= max(1, self.settings.num_predict - 1):
                     final_hit_limit = True
-                if final_hit_limit or is_obviously_incomplete(answer):
+                if (final_hit_limit or is_obviously_incomplete(answer)) and "[PERINGATAN GENERASI]" not in answer:
                     answer += (
                         "\n\n[PERINGATAN GENERASI] Jawaban masih mungkin terpotong setelah dua upaya melanjutkan. "
                         "Jangan anggap bagian ini lengkap."
