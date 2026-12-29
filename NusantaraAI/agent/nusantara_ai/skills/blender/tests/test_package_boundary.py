@@ -31,6 +31,17 @@ from nusantara_ai.cognitive_core import run_cognitive_evaluation as compatibilit
 from nusantara_ai.skills.blender.cognitive import run_cognitive_evaluation
 
 
+
+from api_reference_catalog import API_ENTRIES as compatibility_api_entries
+from nusantara_ai.skills.blender.knowledge.api_reference_catalog import API_ENTRIES
+from knowledge_brain import KnowledgeBase as CompatibilityKnowledgeBase
+from nusantara_ai.skills.blender.knowledge.knowledge_brain import KnowledgeBase
+from live_facts import extract_live_facts as compatibility_extract_live_facts
+from nusantara_ai.skills.blender.live_facts import extract_live_facts
+from scene_facts import fingerprint_scene_facts as compatibility_fingerprint_scene_facts
+from nusantara_ai.skills.blender.scene_facts import fingerprint_scene_facts
+
+
 class BlenderPackageBoundaryTests(unittest.TestCase):
     def test_legacy_engine_import_resolves_to_relocated_runtime(self):
         self.assertIs(CompatibilityAgentEngine, BlenderAgentEngine)
@@ -68,6 +79,19 @@ class BlenderPackageBoundaryTests(unittest.TestCase):
 
     def test_legacy_cognitive_core_import_resolves_to_skill(self):
         self.assertIs(compatibility_evaluation, run_cognitive_evaluation)
+
+
+    def test_legacy_api_catalog_import_resolves_to_skill_knowledge(self):
+        self.assertIs(compatibility_api_entries, API_ENTRIES)
+
+    def test_legacy_knowledge_base_import_resolves_to_skill_knowledge(self):
+        self.assertIs(CompatibilityKnowledgeBase, KnowledgeBase)
+
+    def test_legacy_live_facts_import_resolves_to_blender_skill(self):
+        self.assertIs(compatibility_extract_live_facts, extract_live_facts)
+
+    def test_legacy_scene_facts_import_resolves_to_blender_skill(self):
+        self.assertIs(compatibility_fingerprint_scene_facts, fingerprint_scene_facts)
 
     def test_legacy_conversation_import_resolves_to_core_store(self):
         self.assertIs(CompatibilityConversationStore, ConversationStateStore)

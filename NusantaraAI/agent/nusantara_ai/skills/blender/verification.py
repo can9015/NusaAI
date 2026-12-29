@@ -6,7 +6,7 @@ import math
 from typing import Any
 
 from .mcp import BlenderMCP
-from live_facts import extract_live_facts
+from .live_facts import extract_live_facts
 
 
 def _close(left: Any, right: Any, tolerance: float = 1e-4) -> bool:

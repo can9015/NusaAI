@@ -9,8 +9,8 @@ from typing import Any, Iterable
 
 import httpx
 
-from api_reference_catalog import API_ENTRIES
-from knowledge_brain import KnowledgeBase
+from .knowledge.api_reference_catalog import API_ENTRIES
+from .knowledge.knowledge_brain import KnowledgeBase
 
 
 _QUERY_GENERIC_TERMS = {

@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from api_reference_catalog import API_ENTRIES, answer_verified_api_query
+from .knowledge.api_reference_catalog import API_ENTRIES, answer_verified_api_query
 
 CATALOG_VERSION = "5.3"
-from knowledge_brain import KnowledgeBase
+from .knowledge.knowledge_brain import KnowledgeBase
 
 
 class APISymbolRegistry:

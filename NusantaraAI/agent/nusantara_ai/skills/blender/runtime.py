@@ -7,8 +7,8 @@ from typing import Any
 
 import httpx
 
-from knowledge_brain import KnowledgeBase
-from live_facts import (
+from .knowledge.knowledge_brain import KnowledgeBase
+from .live_facts import (
     answer_deterministic_query,
     build_live_context_text,
     extract_live_facts,
