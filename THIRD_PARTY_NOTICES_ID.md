@@ -15,3 +15,4 @@ Paket Nusantara AI ini tidak menyertakan salinan dokumentasi Blender hasil unduh
 2. Jangan distribusikan ulang dokumentasi atau contoh kode hasil sinkronisasi tanpa memeriksa lisensi item terkait.
 3. Jangan memasukkan dokumentasi unduhan, arsip ZIP, database, file .blend, token, atau `.env` ke Git.
 4. Sumber komunitas/third-party harus disertai lisensi dan atribusi masing-masing sebelum diindeks sebagai trusted evidence.
+   a
