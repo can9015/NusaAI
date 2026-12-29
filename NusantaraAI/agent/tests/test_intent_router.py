@@ -6,6 +6,7 @@ from nusantara_ai.intent_router import (
     has_phrase,
     needs_knowledge_retrieval,
     needs_live_facts,
+    needs_project_memory_context,
     unsupported_modeling_assets,
 )
 
@@ -84,6 +85,16 @@ class IntentRouterTests(unittest.TestCase):
                 Intent.RESEARCH,
             )
         )
+
+    def test_project_memory_is_not_injected_into_general_village_discussion(self):
+        prompt = "Jelaskan arsitektur desa 3D: area, modular assets, terrain, jalan, dan bangunan."
+        self.assertFalse(needs_project_memory_context(prompt, classify_intent(prompt)))
+
+    def test_project_memory_is_injected_for_preserved_object_or_saved_task(self):
+        self.assertTrue(needs_project_memory_context("Apa status AI_Test_Foundation?"))
+        self.assertTrue(needs_project_memory_context("Bagaimana task jalur akses yang tersimpan?"))
+        decision = classify_intent("Buat jalan akses.")
+        self.assertTrue(needs_project_memory_context("Buat jalan akses.", decision))
 
     def test_planning_contract_preserves_historical_snapshot_boundary(self):
         from nusantara_ai.intent_router import intent_instruction
