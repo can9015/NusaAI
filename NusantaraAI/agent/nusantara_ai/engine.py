@@ -29,7 +29,7 @@ from .intent_router import (
     needs_live_facts,
     unsupported_modeling_assets,
 )
-from .planner import PlannerEngine
+from .planner import PlanValidationError, PlannerEngine
 from .retrieval import HybridRetriever, OllamaEmbedder
 from .response_guard import (
     is_obviously_incomplete,
@@ -69,6 +69,9 @@ AKURASI DAN EVIDENCE:
 - Shader Nodes mengatur tampilan material; jangan menyebutnya sebagai pembuat geometri terrain. Geometry Nodes dapat membentuk atau memodifikasi geometri; mesh sculpting dan heightmap adalah pendekatan terrain lain yang harus dipilih sesuai kebutuhan.
 - Jangan merekomendasikan "Domain" sebagai fitur terrain generik. Istilah domain harus diberi konteks simulasi (misalnya fluid) bila memang itu maksudnya.
 - Collection mengatur pengelompokan dan hierarki data; Collection tidak otomatis membuat atau mengelola sistem LOD. Jelaskan kebutuhan LOD sebagai pipeline terpisah yang bergantung pada target game engine.
+- Jangan menulis nama API Blender secara pseudo atau terpotong. Bedakan tepat: collection.objects.link(object) untuk Object ke Collection, dan collection.children.link(child_collection) untuk Collection ke parent Collection.
+- Collection dapat mengorganisasi varian aset, tetapi tidak dengan sendirinya menjalankan instancing atau LOD. Jelaskan mekanisme instancing dan pipeline LOD sebagai sistem terpisah bila relevan.
+- Jangan menetapkan Torus, Plane, Cylinder, atau primitive tertentu sebagai tipe wajib untuk bagian arsitektur. Sebutkan primitive hanya sebagai titik awal opsional; jelaskan bentuk akhir berdasarkan fungsi, siluet, skala, dan kebutuhan modular.
 - Bila wilayah, periode, dan identitas budaya belum ditentukan, jangan menetapkan tipe rumah adat, bangunan keagamaan, palet warna, atau fasilitas sosial sebagai keputusan. Sebutkan sebagai opsi yang perlu dipilih berdasarkan brief.
 - Jangan menyebut API "terverifikasi" hanya karena ada halaman dengan nama serupa. Pastikan sumber dan konteksnya tepat.
 
@@ -363,9 +366,11 @@ class AgentEngine:
             else:
                 knowledge_context, knowledge_hits = "", []
 
-            deterministic = (
-                answer_deterministic_query(prompt, facts, self.memory, self.settings.project_id)
-                if read_live else None
+            # Deterministic SQLite lookups (task/decision status) do not require
+            # Blender Live Facts. Scene-specific branches inside the function
+            # return None unless a live MCP payload is available.
+            deterministic = answer_deterministic_query(
+                prompt, facts, self.memory, self.settings.project_id
             )
             if deterministic is not None:
                 self._remember_turn(prompt, deterministic)
@@ -429,7 +434,20 @@ class AgentEngine:
                         "read_only": self.read_only,
                     }
 
-                plan = await self.create_plan(prompt, facts, live_context, knowledge_context)
+                try:
+                    plan = await self.create_plan(prompt, facts, live_context, knowledge_context)
+                except PlanValidationError as exc:
+                    return {
+                        "kind": "planning_rejected",
+                        "intent": decision.intent.value,
+                        "intent_reason": decision.reason,
+                        "answer": (
+                            "Rencana belum dapat dibuat karena keluaran planner tidak sesuai schema operasi yang diizinkan. "
+                            "Tidak ada plan yang disimpan dan tidak ada perubahan Blender yang dijalankan. "
+                            "Detail validasi: " + str(exc)
+                        ),
+                        "read_only": self.read_only,
+                    }
                 return {
                     "kind": "plan",
                     "answer": (
@@ -477,47 +495,82 @@ class AgentEngine:
             messages.append({"role": "user", "content": prompt})
             answer = await self._ollama_chat(messages)
             if not answer.strip():
+                # Qwen occasionally returns an empty content field despite a
+                # successful HTTP response. Retry once with an explicit request
+                # for a concise, non-empty answer before surfacing the condition.
+                retry_messages = list(messages)
+                if retry_messages and retry_messages[-1].get("role") == "user":
+                    retry_messages[-1] = {
+                        "role": "user",
+                        "content": retry_messages[-1].get("content", "")
+                        + "\\n\\nPENTING: berikan jawaban singkat tetapi lengkap dalam Bahasa Indonesia. Jangan mengembalikan respons kosong.",
+                    }
+                try:
+                    retry_answer = await self._ollama_chat(retry_messages)
+                except Exception:
+                    retry_answer = ""
+                if retry_answer.strip():
+                    answer = retry_answer
+
+            if not answer.strip():
+                metadata = getattr(self, "_last_chat_metadata", {})
+                reason = metadata.get("done_reason") or "tidak dilaporkan"
+                count = metadata.get("eval_count")
                 answer = (
-                    "[GENERASI KOSONG] Model tidak mengembalikan isi jawaban. Tidak ada klaim atau referensi "
-                    "yang dapat disimpulkan dari respons kosong ini."
+                    "[GENERASI KOSONG] Model tetap tidak mengembalikan isi setelah satu percobaan ulang. "
+                    "Tidak ada klaim atau referensi yang dapat disimpulkan dari respons kosong ini. "
+                    f"Metadata Ollama: done_reason={reason}, eval_count={count}."
                 )
             else:
-                metadata = getattr(self, "_last_chat_metadata", {})
-                done_reason = str(metadata.get("done_reason") or "").casefold()
-                eval_count = metadata.get("eval_count")
-                hit_token_limit = done_reason in {"length", "max_tokens", "token_limit"}
-                if isinstance(eval_count, int) and eval_count >= max(1, self.settings.num_predict - 1):
-                    hit_token_limit = True
-                if hit_token_limit or is_obviously_incomplete(answer):
+                # Allow up to two continuation attempts. Each attempt receives
+                # the entire partial answer so it can resume from the actual end.
+                continuation_attempts = 0
+                while continuation_attempts < 2:
+                    metadata = getattr(self, "_last_chat_metadata", {})
+                    done_reason = str(metadata.get("done_reason") or "").casefold()
+                    eval_count = metadata.get("eval_count")
+                    hit_token_limit = done_reason in {"length", "max_tokens", "token_limit"}
+                    if isinstance(eval_count, int) and eval_count >= max(1, self.settings.num_predict - 1):
+                        hit_token_limit = True
+                    if not hit_token_limit and not is_obviously_incomplete(answer):
+                        break
+
                     partial_answer = remove_trailing_incomplete_marker(answer)
                     continuation_messages = messages + [
                         {"role": "assistant", "content": partial_answer},
                         {
                             "role": "user",
                             "content": (
-                                "Lanjutkan jawaban dari titik terakhir. Jika respons sebelumnya terpotong, "
-                                "selesaikan kalimat dan bagian yang belum lengkap. Jangan mengulang bagian sebelumnya."
+                                "Lanjutkan jawaban tepat dari akhir teks sebelumnya. Selesaikan kalimat/bagian yang terpotong. "
+                                "Jangan mengulang, merangkum, atau mengubah bagian yang sudah tertulis. "
+                                "Akhiri jawaban dengan kesimpulan lengkap jika seluruh pembahasan sudah selesai."
                             ),
                         },
                     ]
-                    continuation = await self._ollama_chat(continuation_messages)
-                    continuation_meta = getattr(self, "_last_chat_metadata", {})
-                    answer = partial_answer + ("\n" + continuation if continuation else "")
+                    try:
+                        continuation = await self._ollama_chat(continuation_messages)
+                    except Exception:
+                        continuation = ""
+                    continuation_attempts += 1
                     if not continuation.strip():
                         answer += (
-                            "\n\n[PERINGATAN GENERASI] Permintaan melanjutkan menghasilkan jawaban kosong. "
+                            "\\n\\n[PERINGATAN GENERASI] Model tidak mengembalikan kelanjutan. "
                             "Bagian sebelumnya mungkin belum lengkap."
                         )
-                    second_reason = str(continuation_meta.get("done_reason") or "").casefold()
-                    second_count = continuation_meta.get("eval_count")
-                    second_hit_limit = second_reason in {"length", "max_tokens", "token_limit"}
-                    if isinstance(second_count, int) and second_count >= max(1, self.settings.num_predict - 1):
-                        second_hit_limit = True
-                    if second_hit_limit or is_obviously_incomplete(answer):
-                        answer += (
-                            "\n\n[PERINGATAN GENERASI] Jawaban masih mungkin terpotong setelah satu kali "
-                            "upaya melanjutkan. Jangan anggap bagian ini lengkap."
-                        )
+                        break
+                    answer = partial_answer + "\\n" + continuation
+
+                final_meta = getattr(self, "_last_chat_metadata", {})
+                final_reason = str(final_meta.get("done_reason") or "").casefold()
+                final_count = final_meta.get("eval_count")
+                final_hit_limit = final_reason in {"length", "max_tokens", "token_limit"}
+                if isinstance(final_count, int) and final_count >= max(1, self.settings.num_predict - 1):
+                    final_hit_limit = True
+                if final_hit_limit or is_obviously_incomplete(answer):
+                    answer += (
+                        "\\n\\n[PERINGATAN GENERASI] Jawaban masih mungkin terpotong setelah dua upaya melanjutkan. "
+                        "Jangan anggap bagian ini lengkap."
+                    )
 
             answer, removed_unrequested_code = strip_unrequested_python_blocks(prompt, answer)
             answer, removed_unverified_scene_claims = strip_unverified_scene_state_claims(
