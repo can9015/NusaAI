@@ -134,7 +134,7 @@ class LiveFactsTests(unittest.TestCase):
             facts, FakeMemory(), "test"
         )
         self.assertIn("FAKTA LIVE BLENDER", answer)
-        self.assertIn("Snapshot JSON / SNAPSHOT SQLITE", answer)
+        self.assertIn("SNAPSHOT JSON / SNAPSHOT SQLITE", answer)
         self.assertIn("Object yang terdeteksi sekarang: 3", answer)
 
     def test_unmatched_query_routes_to_qwen(self):
