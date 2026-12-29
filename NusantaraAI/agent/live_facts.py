@@ -79,6 +79,43 @@ def _walk_collection_tree(nodes: Any, output: list[dict[str, Any]]) -> None:
         _walk_collection_tree(node.get("children"), output)
 
 
+def _normalize_collection_tree(nodes: Any, parent_path: tuple[str, ...] = ()) -> list[dict[str, Any]]:
+    normalized: list[dict[str, Any]] = []
+    if not isinstance(nodes, list):
+        return normalized
+    for node in nodes:
+        if not isinstance(node, dict) or not isinstance(node.get("name"), str):
+            continue
+        name = node["name"]
+        path = parent_path + (name,)
+        direct_objects: list[dict[str, Any]] = []
+        raw_objects = node.get("objects")
+        if isinstance(raw_objects, list):
+            for item in raw_objects:
+                if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                    continue
+                direct_objects.append({"name": item["name"], "type": item.get("type")})
+        normalized.append({
+            "name": name,
+            "path": list(path),
+            "objects": direct_objects,
+            "children": _normalize_collection_tree(node.get("children"), path),
+        })
+    return normalized
+
+
+def _flatten_collection_tree(nodes: Any, output: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    rows = output if output is not None else []
+    if not isinstance(nodes, list):
+        return rows
+    for node in nodes:
+        if not isinstance(node, dict):
+            continue
+        rows.append(node)
+        _flatten_collection_tree(node.get("children"), rows)
+    return rows
+
+
 def extract_live_facts(tool_payloads: dict[str, dict[str, Any]]) -> dict[str, Any]:
     """Normalize the three preflight tool payloads into an explicit fact model."""
     objects_summary = tool_payloads.get("get_objects_summary", {})
@@ -89,6 +126,16 @@ def extract_live_facts(tool_payloads: dict[str, dict[str, Any]]) -> dict[str, An
     objects_summary = _unwrap_result(objects_summary)
     datablock_summary = _unwrap_result(datablock_summary)
     path_summary = _unwrap_result(path_summary)
+
+    collection_tree = _normalize_collection_tree(objects_summary.get("collections", []))
+    collection_entries = _flatten_collection_tree(collection_tree)
+    memberships: dict[str, list[str]] = {}
+    for collection in collection_entries:
+        path_text = " / ".join(collection.get("path", []))
+        for member in collection.get("objects", []):
+            member_name = member.get("name")
+            if isinstance(member_name, str):
+                memberships.setdefault(member_name, []).append(path_text)
 
     raw_objects: list[dict[str, Any]] = []
     flat_objects = objects_summary.get("objects")
@@ -111,13 +158,21 @@ def extract_live_facts(tool_payloads: dict[str, dict[str, Any]]) -> dict[str, An
         if name in seen_names:
             continue
         seen_names.add(name)
+        provided_collections = item.get("collections")
+        member_paths = list(memberships.get(name, []))
+        if isinstance(provided_collections, list):
+            member_paths.extend(value for value in provided_collections if isinstance(value, str))
+        elif isinstance(item.get("collection"), str):
+            member_paths.append(item["collection"])
+        unique_member_paths = list(dict.fromkeys(member_paths))
         objects.append({
             "name": name,
             "type": object_type,
             "data_name": item.get("data_name"),
             "selected": item.get("selected") if isinstance(item.get("selected"), bool) else None,
             "visible": item.get("visible") if isinstance(item.get("visible"), bool) else None,
-            "collection": item.get("collection"),
+            "collection": item.get("collection") or (unique_member_paths[0] if unique_member_paths else None),
+            "collections": unique_member_paths,
         })
 
     counts = datablock_summary.get("datablock_counts")
@@ -132,8 +187,8 @@ def extract_live_facts(tool_payloads: dict[str, dict[str, Any]]) -> dict[str, An
     collections_tree: list[dict[str, Any]] = []
     _walk_collection_tree(objects_summary.get("collections", []), collections_tree)
     collection_node_names = [
-        item.get("name") for item in collections_tree
-        if not item.get("_object") and isinstance(item.get("name"), str)
+        item.get("name") for item in collection_entries
+        if isinstance(item.get("name"), str)
     ]
 
     selected_values = [item["selected"] for item in objects if item["selected"] is not None]
@@ -153,6 +208,7 @@ def extract_live_facts(tool_payloads: dict[str, dict[str, Any]]) -> dict[str, An
         "selected_object_count": len(selected_names) if len(selected_values) == len(objects) else None,
         "selection_complete": len(selected_values) == len(objects),
         "datablock_counts": clean_counts,
+        "collections": collection_tree,
         "collections_in_hierarchy": collection_node_names,
         "file": {
             "filepath": path_summary.get("filepath"),
@@ -187,7 +243,21 @@ def build_live_context_text(facts: dict[str, Any]) -> str:
         "Daftar object (nama dan tipe):",
     ]
     for item in facts.get("objects", []):
-        lines.append(f"- {item['name']} | {item['type']} | selected={item.get('selected')}")
+        lines.append(
+            f"- {item['name']} | {item['type']} | selected={item.get('selected')} "
+            f"| collections={item.get('collections', [])}"
+        )
+    lines.append("Hierarki Collection yang dilaporkan MCP:")
+    collection_entries = _flatten_collection_tree(facts.get("collections", []))
+    if collection_entries:
+        for item in collection_entries:
+            depth = max(0, len(item.get("path", [])) - 1)
+            lines.append(
+                f"- {'  ' * depth}{item.get('name')} | direct_objects="
+                f"{len(item.get('objects', []))} | path={' / '.join(item.get('path', []))}"
+            )
+    else:
+        lines.append("- Tidak tersedia dari payload live.")
     lines.append(f"Selected object names: {facts.get('selected_object_names')}")
     lines.append(f"Selection complete: {facts.get('selection_complete')}")
     lines.append("Jumlah datablock yang benar-benar diberikan tool:")
@@ -233,6 +303,71 @@ def _format_objects(facts: dict[str, Any]) -> str:
     else:
         rows.append("Status selected tidak lengkap dari payload live; jumlah object terpilih belum dapat diverifikasi.")
     return "\n".join(rows)
+
+
+def _format_collection_hierarchy(facts: dict[str, Any]) -> str:
+    entries = _flatten_collection_tree(facts.get("collections", []))
+    if not entries:
+        return "Struktur Collection tidak tersedia pada payload live MCP."
+    lines = ["Hierarki Collection LIVE:"]
+    for item in entries:
+        depth = max(0, len(item.get("path", [])) - 1)
+        members = item.get("objects", [])
+        lines.append(f"{'  ' * depth}- {item.get('name')} (object langsung: {len(members)})")
+        for member in members:
+            lines.append(
+                f"{'  ' * (depth + 1)}• {member.get('name')} | "
+                f"{member.get('type') or 'tipe tidak dilaporkan'}"
+            )
+    return "\n".join(lines)
+
+
+def _normalize_task_match(value: str) -> str:
+    return " ".join(re.findall(r"[^\\W_]+", str(value).casefold(), flags=re.UNICODE))
+
+
+def _format_collection_members(user_text: str, facts: dict[str, Any]) -> str | None:
+    query = " " + _normalize_task_match(user_text) + " "
+    matches = [
+        item for item in _flatten_collection_tree(facts.get("collections", []))
+        if item.get("name")
+        and f" {_normalize_task_match(str(item['name']))} " in query
+    ]
+    if not matches:
+        return None
+    item = matches[-1]
+    lines = [
+        f"Anggota langsung Collection LIVE: {item.get('name')}",
+        f"- Path: {' / '.join(item.get('path', []))}",
+    ]
+    members = item.get("objects", [])
+    if members:
+        lines.extend(
+            f"- {member.get('name')} | {member.get('type') or 'tipe tidak dilaporkan'}"
+            for member in members
+        )
+    else:
+        lines.append("- Tidak ada object langsung yang dilaporkan pada Collection ini.")
+    children = item.get("children", [])
+    if children:
+        lines.append("Collection anak: " + ", ".join(child.get("name", "") for child in children))
+    return "\n".join(lines)
+
+
+def _format_object_collection_membership(user_text: str, facts: dict[str, Any]) -> str | None:
+    query = " " + _normalize_task_match(user_text) + " "
+    for item in facts.get("objects", []):
+        name = str(item.get("name") or "")
+        normalized = _normalize_task_match(name)
+        if normalized and f" {normalized} " in query:
+            collections = item.get("collections", [])
+            if collections:
+                return f"Collection LIVE untuk object {name}:\n" + "\n".join(f"- {value}" for value in collections)
+            return (
+                f"Tool live tidak melaporkan keanggotaan Collection untuk object {name}. "
+                "Saya tidak akan menyimpulkan Collection dari nama object."
+            )
+    return None
 
 
 def _format_file(facts: dict[str, Any]) -> str:
@@ -401,10 +536,28 @@ def answer_deterministic_query(
             _format_file(live_facts),
         ))
 
+    collection_words = "collection" in text or "koleksi" in text
+    asks_collection_members = collection_words and any(
+        cue in text for cue in ("anggota", "isi", "berisi", "object dalam", "objek dalam", "object di", "objek di")
+    )
+    if asks_collection_members:
+        collection_answer = _format_collection_members(user_text, live_facts)
+        if collection_answer is not None:
+            return collection_answer
+    if collection_words and any(cue in text for cue in ("object", "objek")):
+        object_answer = _format_object_collection_membership(user_text, live_facts)
+        if object_answer is not None:
+            return object_answer
+    asks_collection_hierarchy = collection_words and any(
+        cue in text for cue in ("hierarki", "struktur", "daftar", "semua", "apa saja", "di scene", "dalam scene", "saat ini", "sekarang")
+    )
+    if asks_collection_hierarchy:
+        return _format_collection_hierarchy(live_facts)
+
     asks_object_list = (
         ("object" in text or "objek" in text)
         and any(word in text for word in ("nama", "jenis", "tipe", "daftar", "semua", "ada", "berapa"))
-        and not any(word in text for word in ("material", "modifier", "detail", "dimensi", "ukuran"))
+        and not any(word in text for word in ("material", "modifier", "detail", "dimensi", "ukuran", "collection", "koleksi"))
     )
     if asks_object_list:
         return _format_objects(live_facts)
