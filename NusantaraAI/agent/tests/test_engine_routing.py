@@ -60,6 +60,12 @@ class EngineRoutingTests(unittest.TestCase):
         self.assertIn("Collection.children.link", combined)
         self.assertIn("CollectionObjects.link", combined)
 
+        new_topic = engine._resolve_intent(
+            "Jelaskan pendekatan arsitektur desa 3D secara konseptual."
+        )
+        self.assertEqual(new_topic.intent, Intent.DISCUSSION)
+        self.assertEqual(engine.history, [])
+
     def test_explanation_about_making_a_road_is_discussion(self):
         decision = classify_intent("Jelaskan bagaimana cara membuat jalan akses di Blender.")
         self.assertEqual(decision.intent, Intent.DISCUSSION)
