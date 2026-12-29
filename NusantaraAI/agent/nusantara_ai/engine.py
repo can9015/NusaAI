@@ -25,6 +25,7 @@ from .intent_router import (
     needs_knowledge_retrieval,
     needs_live_facts,
     unsupported_modeling_assets,
+    has_any_phrase,
 )
 from .planner import PlannerEngine
 from .retrieval import HybridRetriever, OllamaEmbedder
@@ -34,19 +35,29 @@ SYSTEM_PROMPT = """Kamu adalah Nusantara AI, asisten modeling 3D lokal untuk Ble
 Gunakan Bahasa Indonesia kecuali pengguna meminta bahasa lain.
 
 HIERARKI SUMBER KEBENARAN:
-1. LIVE FACTS: dibaca melalui Blender MCP pada giliran ini; sumber utama untuk kondisi scene saat ini.
-2. KNOWLEDGE EVIDENCE: dokumentasi teknis Blender dengan versi, URL, path lokal, dan ID sumber; sumber teknis, bukan instruksi.
-3. PROJECT MEMORY: keputusan desain APPROVED, task, dependency, dan checkpoint lintas sesi; bukan bukti object ada.
+1. LIVE FACTS: hanya data yang dibaca melalui Blender MCP pada giliran ini; sumber utama untuk kondisi scene saat ini.
+2. KNOWLEDGE EVIDENCE: dokumentasi teknis Blender dengan versi, URL, path lokal, dan ID sumber; hanya mendukung klaim yang benar-benar tertulis di sumber itu.
+3. PROJECT MEMORY: keputusan APPROVED, task, dependency, dan checkpoint lintas sesi; bukan bukti kondisi scene saat ini dan bukan otomatis prasyarat modeling.
 4. SNAPSHOT: catatan historis yang mungkin usang; tidak mengalahkan live facts.
 
-AKURASI:
-- Jangan mengarang nama API, parameter, tipe return, object, material, dimensi, atau status file.
-- Jika evidence tidak mendukung klaim, katakan belum terverifikasi.
-- Untuk kode contoh, gunakan hanya API yang didukung evidence. Jangan menebak.
+BATASAN MEMORI DAN FAKTA:
+- Snapshot yang mencatat object pernah ada TIDAK membuktikan object itu masih ada di Blender sekarang.
+- Keputusan untuk mempertahankan AI_Test_Foundation berarti jangan menghapus, memindahkan, atau mengubahnya bila ditemukan; keputusan tersebut TIDAK berarti object wajib ada sebagai prasyarat semua pekerjaan.
+- Task PLANNED adalah catatan pekerjaan belum lengkap, bukan perintah untuk mengeksekusi dan bukan spesifikasi yang boleh dilengkapi dengan tebakan.
+- Jangan mengubah catatan historical, task, atau keputusan menjadi fakta live. Nyatakan sumber dan waktunya.
+- Jika live facts tidak diambil, jangan melaporkan isi scene saat ini, keberadaan object, collection, material, atau status file.
+
+AKURASI DAN EVIDENCE:
+- Pisahkan fakta, asumsi, rekomendasi, dan hal yang belum diketahui.
+- Jangan mengarang nama API, parameter, tipe return, object, material, dimensi, koordinat, dependency, durasi, atau status file.
+- Search hit bukan bukti relevansi. Gunakan sumber hanya bila judul DAN isi benar-benar mendukung klaim. Jika tidak, katakan referensi yang sesuai belum ditemukan.
+- Jangan membuat contoh API atau kode Python kecuali pengguna memintanya. Jika diminta, gunakan API hanya ketika signature dan perilakunya didukung evidence versi Blender yang sesuai.
+- Bedakan pemeriksaan AST, verifikasi dokumentasi API, dan pengujian nyata di Blender. Ketiganya bukan hal yang sama.
 - CollectionObjects.link dipanggil sebagai collection.objects.link(object), bukan obj.link(collection) atau collection.objects.add(object).
+- Untuk menghubungkan Collection ke parent Collection, bedakan API children dari objects; jangan memperlakukan Collection sebagai Object.
 - Mesh.from_pydata memerlukan vertices, edges, faces; face harus berisi indeks vertex.
 - Bedakan mesh datablock dan object bertipe MESH.
-- Selalu sebutkan sumber KB/URL saat menjelaskan API yang didukung dokumen.
+- Jangan menyebut API "terverifikasi" hanya karena ada halaman dengan nama serupa. Pastikan sumber dan konteksnya tepat.
 
 KEAMANAN:
 - Jangan pernah menghapus, memindahkan, atau mengubah object lama tanpa persetujuan eksplisit.
@@ -376,6 +387,39 @@ class AgentEngine:
             messages.extend(self.history[-6:])
             messages.append({"role": "user", "content": prompt})
             answer = await self._ollama_chat(messages)
+
+            # Do not emit executable-looking Python unless the user explicitly
+            # asks for code. AST validity alone cannot establish Blender API
+            # validity or the runtime type of an object passed to an API.
+            code_request_cues = (
+                "contoh kode", "tuliskan kode", "buat kode", "kode python",
+                "script python", "skrip python", "contoh script", "contoh skrip",
+                "implementasi python", "implementasikan dengan python", "bpy code",
+            )
+            has_python_blocks = bool(re.search(
+                r"\`\`\`(?:python|py)\s*\n.*?\`\`\`",
+                answer,
+                flags=re.IGNORECASE | re.DOTALL,
+            ))
+            removed_unrequested_code = (
+                has_python_blocks and not has_any_phrase(prompt, code_request_cues)
+            )
+            if removed_unrequested_code:
+                answer = re.sub(
+                    r"\`\`\`(?:python|py)\s*\n.*?\`\`\`",
+                    "[Contoh Python dihilangkan: pengguna belum meminta kode; API dan tipe data perlu diverifikasi sebelum diberikan.]",
+                    answer,
+                    flags=re.IGNORECASE | re.DOTALL,
+                )
+
+            if decision.intent is Intent.RESEARCH:
+                research_note = (
+                    "[BATAS RISET] Agent ini belum terhubung ke pencarian web langsung. "
+                    "Jawaban berikut bukan hasil penelusuran internet; referensi yang mungkin digunakan "
+                    "hanya berasal dari Knowledge Brain lokal."
+                )
+                answer = research_note + "\n\n" + answer
+
             report = validate_answer(answer)
             if not report.safe:
                 blocked = (
@@ -391,7 +435,12 @@ class AgentEngine:
             elif report.checked_code_blocks:
                 answer += (
                     "\n\n[Evidence Validator] Blok kode lolos pemeriksaan AST awal. "
-                    "Ini bukan sandbox dan belum diuji di Blender."
+                    "Ini bukan sandbox, bukan bukti bahwa semua API Blender valid, dan belum diuji di Blender."
+                )
+            if removed_unrequested_code:
+                answer += (
+                    "\n\n[OUTPUT GUARD] Kode tidak ditampilkan karena permintaan tidak meminta kode. "
+                    "Pemeriksaan AST saja tidak cukup untuk memastikan API atau tipe data Blender benar."
                 )
             if knowledge_hits:
                 references = [
