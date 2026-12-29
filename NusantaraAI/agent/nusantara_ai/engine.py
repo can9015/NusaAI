@@ -216,6 +216,10 @@ class AgentEngine:
             "model": self.settings.model,
             "messages": messages,
             "stream": False,
+            # Qwen3.5 defaults to thinking mode in Ollama. Disable it at the
+            # top-level chat request so the num_predict budget produces the
+            # user-facing answer instead of an empty content field.
+            "think": False,
             "options": {"temperature": 0.2, "num_ctx": self.settings.num_ctx, "num_predict": self.settings.num_predict},
             "keep_alive": "10m",
         }
@@ -228,6 +232,9 @@ class AgentEngine:
             "done_reason": data.get("done_reason"),
             "eval_count": data.get("eval_count"),
             "prompt_eval_count": data.get("prompt_eval_count"),
+            # Record only the size, never the private thinking text itself.
+            "thinking_length": len(str(data.get("message", {}).get("thinking") or "")),
+            "content_length": len(str(content or "")),
         }
         return str(content).strip()
 
