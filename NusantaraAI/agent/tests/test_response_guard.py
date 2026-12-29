@@ -3,6 +3,7 @@ import unittest
 from nusantara_ai.response_guard import (
     is_obviously_incomplete,
     merge_continuation,
+    deduplicate_repeated_sections,
     normalize_known_api_pseudonyms,
     remove_trailing_incomplete_marker,
     strip_unrequested_python_blocks,
@@ -67,7 +68,8 @@ class ResponseGuardTests(unittest.TestCase):
         cleaned, count = strip_unverified_scene_state_claims(answer, live_facts_read=False)
         self.assertEqual(count, 1)
         self.assertNotIn("Cube, Camera, Light", cleaned)
-        self.assertIn("Live Facts tidak dibaca", cleaned)
+        self.assertNotIn("Live Facts tidak dibaca", cleaned)
+        self.assertNotIn("[Klaim kondisi scene", cleaned)
 
     def test_live_scene_claim_is_preserved_when_live_facts_were_read(self):
         answer = "Scene saat ini memiliki object Cube."
@@ -156,7 +158,8 @@ class ResponseGuardTests(unittest.TestCase):
         cleaned, count = strip_unverified_scene_state_claims(answer, live_facts_read=False)
         self.assertEqual(count, 1)
         self.assertNotIn("Cube", cleaned)
-        self.assertIn("Live Facts tidak dibaca", cleaned)
+        self.assertNotIn("Live Facts tidak dibaca", cleaned)
+        self.assertNotIn("[Klaim kondisi scene", cleaned)
 
     def test_continuation_duplicate_heading_and_paragraph_are_removed(self):
         previous = (
@@ -174,6 +177,26 @@ class ResponseGuardTests(unittest.TestCase):
         self.assertEqual(merged.count("### 7. Persiapan LOD"), 1)
         self.assertEqual(merged.count("Sistem LOD merupakan bagian dari optimasi runtime."), 1)
         self.assertIn("### 8. Export GLB", merged)
+
+    def test_repeated_numbered_section_and_duplicate_opener_are_removed(self):
+        answer = (
+            "### 7. Persiapan LOD\n\n"
+            "Sistem LOD perlu disiapkan sebagai beberapa varian mesh.\n\n"
+            "### 7. Persiapan LOD\n\n"
+            "Sistem LOD perlu disiapkan sebagai beberapa varian mesh.\n\n"
+            "Namun, pemilihan LOD tetap bergantung pada runtime target."
+        )
+        cleaned, count = deduplicate_repeated_sections(answer)
+        self.assertEqual(count, 2)
+        self.assertEqual(cleaned.count("### 7. Persiapan LOD"), 1)
+        self.assertEqual(cleaned.count("Sistem LOD perlu disiapkan sebagai beberapa varian mesh."), 1)
+        self.assertIn("Namun, pemilihan LOD tetap bergantung pada runtime target.", cleaned)
+
+    def test_repeated_non_numbered_heading_is_not_removed(self):
+        answer = "### Catatan\n\nIsi pertama.\n\n### Catatan\n\nIsi kedua."
+        cleaned, count = deduplicate_repeated_sections(answer)
+        self.assertEqual(count, 0)
+        self.assertEqual(cleaned, answer)
 
     def test_unrequested_cjk_fragment_is_removed(self):
         cleaned, count = strip_unrequested_cjk_text(
@@ -198,7 +221,9 @@ class ResponseGuardTests(unittest.TestCase):
         cleaned, count = strip_misassigned_gltf_import_options(answer)
         self.assertEqual(count, 1)
         self.assertNotIn("import_pack_images=True", cleaned)
-        self.assertIn("opsi impor glTF", cleaned)
+        self.assertIn("parameter impor glTF", cleaned)
+        self.assertIn("bukan parameter ekspor", cleaned)
+        self.assertNotIn("[Pernyataan API ditahan", cleaned)
 
     def test_correct_import_export_distinction_is_preserved(self):
         answer = (

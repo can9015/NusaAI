@@ -94,13 +94,26 @@ def strip_unverified_scene_state_claims(
     """Remove only explicit current-scene inventory claims without same-turn MCP evidence."""
     if live_facts_read:
         return answer, 0
-    lines = answer.splitlines()
+    lines: list[str] = []
     removed = 0
-    for index, line in enumerate(lines):
-        if _is_unverified_live_scene_line(line):
-            lines[index] = "[Klaim kondisi scene dihilangkan: Live Facts tidak dibaca pada giliran ini.]"
-            removed += 1
-    return "\n".join(lines), removed
+    for line in answer.splitlines():
+        if not _is_unverified_live_scene_line(line):
+            lines.append(line)
+            continue
+        # Remove the unsupported inventory sentence without inserting an
+        # internal guard marker into the user-facing explanation.
+        sentences = re.split(r"(?<=[.!?])\s+", line.strip())
+        kept: list[str] = []
+        for sentence in sentences:
+            if _is_unverified_live_scene_line(sentence):
+                removed += 1
+            elif sentence:
+                kept.append(sentence)
+        if kept:
+            lines.append(" ".join(kept))
+    cleaned = "\n".join(lines)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip("\n")
+    return cleaned, removed
 
 
 def remove_trailing_incomplete_marker(answer: str) -> str:
@@ -279,6 +292,52 @@ def merge_continuation(previous: str, continuation: str, *, max_overlap_lines: i
     return previous + "\n" + continuation
 
 
+def deduplicate_repeated_sections(answer: str) -> tuple[str, int]:
+    """Remove repeated numbered headings and duplicate opening paragraphs.
+
+    Continuation generations can replay a section header and its first paragraph.
+    Only numbered Markdown headings are deduplicated; non-numbered headings and
+    new content following a replayed heading are preserved.
+    """
+    blocks = re.split(r"\n[ \t]*\n", answer.strip())
+    if not blocks or not answer.strip():
+        return answer, 0
+
+    seen_section_numbers: set[str] = set()
+    seen_content: set[str] = set()
+    output: list[str] = []
+    replaying_duplicate_section = False
+    removed = 0
+
+    for block in blocks:
+        value = block.strip()
+        if not value:
+            continue
+        heading = re.fullmatch(r"#{1,6}\s+(\d+)\s*[.)-]\s*.+", value)
+        if heading:
+            section_number = heading.group(1)
+            if section_number in seen_section_numbers:
+                removed += 1
+                replaying_duplicate_section = True
+                continue
+            seen_section_numbers.add(section_number)
+            replaying_duplicate_section = False
+            output.append(value)
+            continue
+
+        normalized = re.sub(r"\s+", " ", value).casefold()
+        if replaying_duplicate_section and normalized in seen_content:
+            removed += 1
+            continue
+
+        replaying_duplicate_section = False
+        output.append(value)
+        if len(normalized) >= 24:
+            seen_content.add(normalized)
+
+    return "\n\n".join(output), removed
+
+
 CJK_SCRIPT_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]+")
 
 
@@ -310,8 +369,9 @@ def strip_misassigned_gltf_import_options(answer: str) -> tuple[str, int]:
         ))
         if has_export_operator and has_import_only_option and not explicitly_correct:
             parts[index] = (
-                "[Pernyataan API ditahan: import_pack_images dan merge_vertices adalah opsi impor glTF, "
-                "bukan parameter operator ekspor. Verifikasi opsi ekspor pada dokumentasi Blender versi target.]"
+                "Catatan teknis: import_pack_images dan merge_vertices adalah parameter impor glTF, "
+                "bukan parameter ekspor. Opsi ekspor harus diperiksa pada signature "
+                "bpy.ops.export_scene.gltf untuk versi Blender yang digunakan."
             )
             removed += 1
     return "".join(parts), removed

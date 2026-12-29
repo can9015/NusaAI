@@ -36,6 +36,7 @@ from .response_guard import (
     normalize_known_api_pseudonyms,
     remove_trailing_incomplete_marker,
     merge_continuation,
+    deduplicate_repeated_sections,
     strip_unrequested_python_blocks,
     strip_unverified_scene_state_claims,
     strip_misassigned_gltf_import_options,
@@ -590,14 +591,15 @@ class AgentEngine:
                         "Jangan anggap bagian ini lengkap."
                     )
 
-            answer, corrected_api_pseudonyms = normalize_known_api_pseudonyms(answer)
-            answer, removed_unrequested_code = strip_unrequested_python_blocks(prompt, answer)
-            answer, removed_unverified_scene_claims = strip_unverified_scene_state_claims(
+            answer, _ = normalize_known_api_pseudonyms(answer)
+            answer, _ = strip_unrequested_python_blocks(prompt, answer)
+            answer, _ = strip_unverified_scene_state_claims(
                 answer, live_facts_read=read_live
             )
-            answer, removed_misassigned_gltf_options = strip_misassigned_gltf_import_options(answer)
-            answer, corrected_asset_pipeline_claims = normalize_asset_pipeline_claims(answer)
-            answer, removed_unrequested_cjk = strip_unrequested_cjk_text(prompt, answer)
+            answer, _ = strip_misassigned_gltf_import_options(answer)
+            answer, _ = normalize_asset_pipeline_claims(answer)
+            answer, _ = strip_unrequested_cjk_text(prompt, answer)
+            answer, _ = deduplicate_repeated_sections(answer)
 
             if decision.intent is Intent.RESEARCH:
                 research_note = (
@@ -623,35 +625,6 @@ class AgentEngine:
                 answer += (
                     "\n\n[Evidence Validator] Blok kode lolos pemeriksaan AST awal. "
                     "Ini bukan sandbox, bukan bukti bahwa semua API Blender valid, dan belum diuji di Blender."
-                )
-            if removed_unverified_scene_claims:
-                answer += (
-                    "\n\n[OUTPUT GUARD] Klaim tentang isi scene aktif dihilangkan karena Live Facts tidak dibaca pada giliran ini."
-                )
-            if removed_misassigned_gltf_options:
-                answer += (
-                    "\n\n[OUTPUT GUARD] Klaim parameter impor glTF yang ditempatkan pada operator ekspor ditahan. "
-                    "Periksa operator impor dan ekspor secara terpisah pada dokumentasi Blender versi target."
-                )
-            if corrected_asset_pipeline_claims:
-                answer += (
-                    "\n\n[OUTPUT GUARD] "
-                    + str(corrected_asset_pipeline_claims)
-                    + " klaim pipeline aset yang dikenal dikoreksi. Guard ini tidak memverifikasi seluruh jawaban."
-                )
-            if removed_unrequested_cjk:
-                answer += (
-                    "\n\n[OUTPUT GUARD] Potongan karakter bahasa yang tidak diminta dihilangkan agar jawaban tetap konsisten."
-                )
-            if removed_unrequested_code:
-                answer += (
-                    "\n\n[OUTPUT GUARD] Kode tidak ditampilkan karena permintaan tidak meminta kode. "
-                    "Pemeriksaan AST saja tidak cukup untuk memastikan API atau tipe data Blender benar."
-                )
-            if corrected_api_pseudonyms:
-                answer += (
-                    "\n\n[OUTPUT GUARD] Penyebutan pseudo API Collection yang dikenali telah diseragamkan "
-                    "ke bentuk collection.objects.link(object) atau collection.children.link(child_collection)."
                 )
             if knowledge_hits:
                 references = [

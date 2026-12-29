@@ -68,7 +68,7 @@ def _is_generic_index_source(item: dict[str, Any]) -> bool:
 
 
 def _is_wrong_context_source(item: dict[str, Any], query: str) -> bool:
-    """Reject pages whose title matches incidental vocabulary but wrong task context."""
+    """Reject pages that match incidental terms but describe the wrong Blender workflow."""
     path = str(item.get("source_path", "")).replace("\\", "/").casefold()
     title = str(item.get("source_title", "")).casefold()
     identity = path + " " + title
@@ -81,17 +81,25 @@ def _is_wrong_context_source(item: dict[str, Any], query: str) -> bool:
     if is_fluid_settings and not asks_fluid:
         return True
 
-    asks_flutter_scene = "flutter scene" in lowered or "flutter_scene" in lowered
     is_blender_gltf_importer = (
         "bpy.ops.import_scene" in identity
         or "import_scene.gltf" in identity
         or "import scene operators" in title
     )
     asks_import_into_blender = bool(
-        re.search(r"(?:import|impor|masukkan|buka).{0,35}(?:ke|into|di)\s+blender", lowered)
+        re.search(
+            r"\b(?:import|impor|masukkan|buka)\b.{0,45}\b(?:ke|into|di)\s+blender\b",
+            lowered,
+        )
         or "blender gltf importer" in lowered
     )
-    if asks_flutter_scene and is_blender_gltf_importer and not asks_import_into_blender:
+    asks_gltf_export = bool(
+        re.search(r"\b(?:export|ekspor)\b", lowered)
+        and re.search(r"\b(?:glb|gltf)\b", lowered)
+    )
+    # A Blender importer reference is irrelevant when the user is exporting
+    # a GLB and discussing its use in another runtime or application.
+    if is_blender_gltf_importer and asks_gltf_export and not asks_import_into_blender:
         return True
     return False
 

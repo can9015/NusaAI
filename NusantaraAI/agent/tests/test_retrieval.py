@@ -95,7 +95,7 @@ class RetrievalTests(unittest.TestCase):
             self.assertEqual(hits, [])
 
 
-    def test_unrelated_class_and_global_index_are_filtered_from_glb_pipeline_query(self):
+    def test_irrelevant_importer_fluid_and_global_index_are_filtered_from_export_query(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             docs = root / "docs"
@@ -123,7 +123,7 @@ class RetrievalTests(unittest.TestCase):
             kb = KnowledgeBase(root / "kb.sqlite3")
             kb.index_path(docs, version="Blender 5.3 API")
             hits = HybridRetriever(kb).search(
-                "Flutter Scene GLB glTF export scene import runtime collision material",
+                "Export a Blender glTF scene as GLB and inspect it after importing into the target runtime.",
                 top_k=5,
             )
             titles = [str(hit["source_title"]).casefold() for hit in hits]
@@ -131,6 +131,24 @@ class RetrievalTests(unittest.TestCase):
             self.assertFalse(any("fluiddomain" in title for title in titles))
             self.assertFalse(any("import scene operators" in title for title in titles))
             self.assertFalse(any("index" == title for title in titles))
+
+    def test_importer_reference_is_kept_when_user_explicitly_imports_into_blender(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            docs = root / "docs"
+            docs.mkdir()
+            (docs / "import_scene.md").write_text(
+                "# Import Scene Operators\n\nBlender glTF importer options for reading a GLB into Blender.",
+                encoding="utf-8",
+            )
+            kb = KnowledgeBase(root / "kb.sqlite3")
+            kb.index_path(docs, version="Blender 5.3 API")
+            hits = HybridRetriever(kb).search(
+                "Import a GLB file into Blender and inspect the imported objects.",
+                top_k=5,
+            )
+            titles = [str(hit["source_title"]).casefold() for hit in hits]
+            self.assertTrue(any("import scene operators" in title for title in titles))
 
 
 if __name__ == "__main__":
