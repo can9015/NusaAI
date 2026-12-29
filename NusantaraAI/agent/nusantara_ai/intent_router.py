@@ -150,12 +150,16 @@ def classify_intent(prompt: str) -> IntentDecision:
 
 
 def needs_live_facts(prompt: str, decision: IntentDecision | None = None) -> bool:
-    if decision and decision.structured_model_request:
+    resolved = decision or classify_intent(prompt)
+    if resolved.structured_model_request:
         return True
-    return (
-        has_any_phrase(prompt, LIVE_FACT_CUES)
-        or has_any_phrase(prompt, LIVE_FACT_TERMS)
-    )
+    if has_any_phrase(prompt, LIVE_FACT_CUES):
+        return True
+    # Explanations about Blender concepts should not trigger live scene reads.
+    # A direct property query such as "dimensi Cube" still requests live data.
+    if resolved.intent is Intent.DISCUSSION and has_any_phrase(prompt, DISCUSSION_CUES):
+        return False
+    return has_any_phrase(prompt, LIVE_FACT_TERMS)
 
 
 def needs_knowledge_retrieval(prompt: str, intent: Intent) -> bool:
