@@ -164,7 +164,7 @@ def needs_live_facts(prompt: str, decision: IntentDecision | None = None) -> boo
 
 
 _API_SYMBOL_PATTERN = re.compile(
-    r"\\b(?:bpy(?:\\.[a-z_][a-z0-9_]*){1,}|"
+    r"\b(?:bpy(?:\\.[a-z_][a-z0-9_]*){1,}|"
     r"collection(?:children|objects)\\.link|"
     r"collection\\.(?:children|objects)\\.link)\\b",
     re.IGNORECASE,
