@@ -553,6 +553,10 @@ class AgentEngine:
                 answer += (
                     "\\n\\n[OUTPUT GUARD] Klaim tentang isi scene aktif dihilangkan karena Live Facts tidak dibaca pada giliran ini."
                 )
+            if removed_unverified_scene_claims:
+                answer += (
+                    "\n\n[OUTPUT GUARD] Klaim tentang isi scene aktif dihilangkan karena Live Facts tidak dibaca pada giliran ini."
+                )
             if removed_unrequested_code:
                 answer += (
                     "\n\n[OUTPUT GUARD] Kode tidak ditampilkan karena permintaan tidak meminta kode. "
