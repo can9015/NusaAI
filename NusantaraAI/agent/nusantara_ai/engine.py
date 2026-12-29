@@ -25,7 +25,6 @@ from .intent_router import (
     needs_knowledge_retrieval,
     needs_live_facts,
     unsupported_modeling_assets,
-    has_any_phrase,
 )
 from .planner import PlannerEngine
 from .retrieval import HybridRetriever, OllamaEmbedder
