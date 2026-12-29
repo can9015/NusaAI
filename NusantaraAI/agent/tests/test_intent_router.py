@@ -1,0 +1,56 @@
+import unittest
+
+from nusantara_ai.intent_router import (
+    Intent,
+    classify_intent,
+    has_phrase,
+    needs_knowledge_retrieval,
+    needs_live_facts,
+    unsupported_modeling_assets,
+)
+
+
+class IntentRouterTests(unittest.TestCase):
+    def test_phrase_matching_uses_word_boundaries(self):
+        self.assertTrue(has_phrase("Buat jalan akses", "buat"))
+        self.assertFalse(has_phrase("Saya ingin membangun jalan", "bangun"))
+        self.assertFalse(has_phrase("Pembangunan jalan", "bangun"))
+        self.assertTrue(has_phrase("Jelaskan pembangunan jalan", "pembangunan jalan"))
+
+    def test_discussion_is_default_for_ambiguous_prompt(self):
+        self.assertEqual(classify_intent("Apa pendapatmu tentang mesh modular?").intent, Intent.DISCUSSION)
+
+    def test_execution_has_its_own_intent(self):
+        self.assertEqual(classify_intent("Jalankan plan plan_123").intent, Intent.EXECUTION)
+
+    def test_research_and_analysis_have_distinct_routes(self):
+        self.assertEqual(classify_intent("Telusuri dokumentasi resmi Blender").intent, Intent.RESEARCH)
+        self.assertEqual(classify_intent("Audit struktur collection scene").intent, Intent.ANALYSIS)
+
+    def test_only_explicit_modeling_command_creates_structured_plan(self):
+        decision = classify_intent("Buat box ukuran 2 x 2 x 2 meter.")
+        self.assertEqual(decision.intent, Intent.PLANNING)
+        self.assertTrue(decision.structured_model_request)
+
+    def test_generic_plan_is_not_an_execution_plan(self):
+        decision = classify_intent("Buat rencana pengembangan sistem material dan UV.")
+        self.assertEqual(decision.intent, Intent.PLANNING)
+        self.assertFalse(decision.structured_model_request)
+
+    def test_unsupported_asset_matching_is_word_based(self):
+        self.assertEqual(unsupported_modeling_assets("Buat rumah dan pohon"), ["rumah", "vegetasi"])
+        self.assertEqual(unsupported_modeling_assets("Membahas perumahan secara konseptual"), ["rumah"])
+
+    def test_discussion_about_blender_api_retrieves_knowledge(self):
+        self.assertTrue(needs_knowledge_retrieval("Apa itu bpy mesh vertices?", Intent.DISCUSSION))
+        self.assertFalse(needs_knowledge_retrieval("Apa pendapatmu tentang alur cerita game?", Intent.DISCUSSION))
+
+    def test_live_facts_are_only_requested_for_scene_questions_or_plans(self):
+        self.assertTrue(needs_live_facts("Berapa dimensi Cube pada scene saat ini?"))
+        self.assertFalse(needs_live_facts("Jelaskan konsep dimensi mesh 3D."))
+        planned = classify_intent("Buat jalan akses.")
+        self.assertTrue(needs_live_facts("Buat jalan akses.", planned))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
