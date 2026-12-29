@@ -66,12 +66,12 @@ def is_obviously_incomplete(answer: str) -> bool:
 
 UNVERIFIED_SCENE_STATE_PATTERNS = (
     re.compile(
-        r"(?im)^.*\\bscene\\b.{0,80}\\b(?:memiliki|berisi|memuat|terdapat)\\b"
-        r".{0,100}\\b(?:object|objek|cube|camera|light|collection|material)\\b.*$"
+        r"(?im)^.*\bscene\b.{0,80}\b(?:memiliki|berisi|memuat|terdapat)\b"
+        r".{0,100}\b(?:object|objek|cube|camera|light|collection|material)\b.*$"
     ),
     re.compile(
-        r"(?im)^.*\\b(?:object|objek|cube|camera|light|collection|material)\\b"
-        r".{0,80}\\b(?:pada|di|dalam)\\s+scene\\b.*$"
+        r"(?im)^.*\b(?:object|objek|cube|camera|light|collection|material)\b"
+        r".{0,80}\b(?:pada|di|dalam)\s+scene\b.*$"
     ),
 )
 
