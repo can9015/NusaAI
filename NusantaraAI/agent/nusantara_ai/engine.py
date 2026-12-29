@@ -17,6 +17,7 @@ from .config import Settings
 from .evidence import validate_answer
 from .execution import ExecutionEngine, validate_approved_plan
 from .memory_ext import MemoryExtensions
+from .memory_recovery import audit_memory_database, build_recovery_context
 from .planner import PlannerEngine
 from .retrieval import HybridRetriever, OllamaEmbedder
 
@@ -52,8 +53,18 @@ class AgentEngine:
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or Settings()
         self.settings.ensure_directories()
+        # Do not let ProjectMemory silently create a new empty database when
+        # the configured path is wrong or the previous database is missing.
+        memory_audit = audit_memory_database(self.settings.memory_db, self.settings.project_id)
+        if not memory_audit.get("safe_to_open"):
+            raise RuntimeError(
+                "Memory Brain tidak dibuka karena database tidak lolos pemeriksaan aman. "
+                "Periksa path/project dengan perintah nusantara-ai memory-audit. "
+                "Database baru tidak dibuat otomatis. Detail: "
+                + json.dumps(memory_audit, ensure_ascii=False, default=str)
+            )
         self.memory = ProjectMemory(self.settings.memory_db)
-        self.memory.ensure_project(self.settings.project_id, self.settings.project_name)
+        # Project must already exist; do not auto-create a blank project on a wrong DB.
         self.memory_ext = MemoryExtensions(self.settings.memory_db)
         self.knowledge = KnowledgeBase(self.settings.knowledge_db)
         self.embedder = OllamaEmbedder(self.settings.ollama_base_url, self.settings.embedding_model) if self.settings.semantic_enabled else None
@@ -107,6 +118,7 @@ class AgentEngine:
 
     def _memory_context(self) -> str:
         packet = self.memory.build_context_packet(self.settings.project_id, max_chars=6500)
+        packet += build_recovery_context(self.settings.memory_db, self.settings.project_id)
         graph = self.memory_ext.get_task_graph(self.settings.project_id)
         active_graph = [item for item in graph if item["status"] in {"planned", "in_progress", "blocked"}]
         if active_graph:
