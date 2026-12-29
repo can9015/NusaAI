@@ -15,7 +15,7 @@ class EngineRoutingTests(unittest.TestCase):
         self.assertTrue(decision.structured_model_request)
         self.assertTrue(self.engine._looks_like_modeling_request(prompt))
         self.assertEqual(self.engine._unsupported_modeling_assets(prompt), [
-            "desa/lingkungan kompleks", "rumah", "vegetasi"
+            "rumah", "desa/lingkungan kompleks", "vegetasi"
         ])
 
     def test_supported_road_request_has_no_unsupported_asset(self):
