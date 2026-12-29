@@ -122,19 +122,20 @@ def classify_intent(prompt: str) -> IntentDecision:
     Planning a model is not execution. Actual Blender mutations stay behind
     the explicit /execute command, read-only gate, and confirmation flow.
     """
-    if has_any_phrase(prompt, EXECUTION_CUES):
-        return IntentDecision(Intent.EXECUTION, "explicit_execution_language")
-
+    # Research requests are distinct from merely explaining a concept.
     if has_any_phrase(prompt, RESEARCH_CUES):
         return IntentDecision(Intent.RESEARCH, "explicit_research_language")
+
+    # Explanatory wording wins over incidental action or execution words.
+    # "Jelaskan cara eksekusi plan" is discussion, not permission to execute.
+    if has_any_phrase(prompt, DISCUSSION_CUES):
+        return IntentDecision(Intent.DISCUSSION, "explicit_explanation_or_discussion")
 
     if has_any_phrase(prompt, ANALYSIS_CUES):
         return IntentDecision(Intent.ANALYSIS, "explicit_analysis_language")
 
-    # Explanatory wording wins over incidental action words. For example,
-    # "jelaskan cara membuat jalan" is discussion, not a build command.
-    if has_any_phrase(prompt, DISCUSSION_CUES):
-        return IntentDecision(Intent.DISCUSSION, "explicit_explanation_or_discussion")
+    if has_any_phrase(prompt, EXECUTION_CUES):
+        return IntentDecision(Intent.EXECUTION, "explicit_execution_language")
 
     if has_any_phrase(prompt, PLANNING_CUES):
         return IntentDecision(Intent.PLANNING, "explicit_planning_language")
