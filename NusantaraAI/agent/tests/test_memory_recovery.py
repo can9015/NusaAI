@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 
 from project_memory import ProjectMemory
+from nusantara_ai.config import Settings
+from nusantara_ai.engine import AgentEngine
 from nusantara_ai.memory_recovery import (
     audit_memory_database,
     build_recovery_context,
@@ -72,6 +74,16 @@ class MemoryRecoveryTests(unittest.TestCase):
         self.assertTrue(report["safe_to_open"])
         self.assertEqual(report["integrity"], "ok")
         self.assertTrue(report["project_found"])
+
+    def test_agent_does_not_create_missing_database_on_startup(self):
+        settings = Settings()
+        missing = self.root / "wrong-location" / "nusantara_memory.sqlite3"
+        settings.memory_db = missing
+        settings.runtime_dir = self.root / "runtime-agent"
+        settings.knowledge_sources_dir = self.root / "knowledge-agent"
+        with self.assertRaises(RuntimeError):
+            AgentEngine(settings)
+        self.assertFalse(missing.exists())
 
     def test_historical_snapshot_requires_confirmation_and_is_idempotent(self):
         snapshot = self.root / "historical.json"
