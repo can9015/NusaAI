@@ -38,12 +38,14 @@ def read_multiline_prompt(input_fn=input, output_fn=print) -> str:
                 return "\n".join(lines).strip()
             lines.append(line)
 
-    if first.rstrip().endswith("\\"):
-        lines = [first.rstrip()[:-1]]
+    first_line = first.rstrip()
+    if first_line.endswith("\\"):
+        lines = [first_line[:-1].rstrip()]
         while True:
             line = input_fn("... ")
-            if line.rstrip().endswith("\\"):
-                lines.append(line.rstrip()[:-1])
+            clean_line = line.rstrip()
+            if clean_line.endswith("\\"):
+                lines.append(clean_line[:-1].rstrip())
                 continue
             lines.append(line)
             return "\n".join(lines).strip()
