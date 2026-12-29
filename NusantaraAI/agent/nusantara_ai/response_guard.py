@@ -18,7 +18,7 @@ CODE_REQUEST_CUES = (
 )
 
 PYTHON_BLOCK_RE = re.compile(
-    r"\`\`\`(?:python|py)\s*\n.*?\`\`\`",
+    r"```(?:python|py)\s*\n.*?```",
     flags=re.IGNORECASE | re.DOTALL,
 )
 
