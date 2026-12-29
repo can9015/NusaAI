@@ -300,9 +300,9 @@ class AgentEngine:
     async def _object_detail_answer(self, prompt: str, facts: dict[str, Any]) -> str | None:
         q = prompt.casefold()
         detail_cues = (
-            "detail", "rincian", "properti", "dimensi", "ukuran",
-            "transformasi", "posisi", "lokasi", "rotasi", "rotation",
-            "scale", "material", "modifier", "mesh", "topologi",
+            "detail", "rincian", "properti", "dimensi", "dimensions", "ukuran",
+            "transformasi", "posisi", "position", "lokasi", "location", "rotasi", "rotation",
+            "skala", "scale", "material", "modifier", "mesh", "topologi",
             "vertex", "polygon", "collection", "koleksi", "parent",
             "visibility", "visible", "terlihat",
         )
