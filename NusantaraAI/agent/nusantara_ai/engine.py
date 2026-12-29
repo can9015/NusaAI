@@ -19,6 +19,8 @@ from project_memory import ProjectMemory
 from .api_registry import APISymbolRegistry
 from .blender_mcp import BlenderMCP
 from .config import Settings
+from .conversation_state import ConversationStateStore
+from .cognitive_core import audit_plan, modeling_capabilities_report
 from .evidence import validate_answer
 from .execution import ExecutionEngine, validate_approved_plan
 from .memory_ext import MemoryExtensions
@@ -134,6 +136,15 @@ class AgentEngine:
         self.history_intent: Intent | None = None
         self._last_chat_metadata: dict[str, Any] = {}
         self._turn_lock = asyncio.Lock()
+        # Separate persistent conversation store; never migrate or rewrite Memory Brain.
+        self.conversation_store: ConversationStateStore | None = None
+        self.conversation_warning: str | None = None
+        try:
+            self.conversation_store = ConversationStateStore(
+                self.settings.runtime_dir / "conversation_state.sqlite3", self.settings.project_id
+            )
+        except Exception as exc:
+            self.conversation_warning = f"{type(exc).__name__}: {exc}"
 
     async def connect(self) -> dict[str, Any]:
         if self.connected:
@@ -189,9 +200,14 @@ class AgentEngine:
 
         history_intent = getattr(self, "history_intent", None)
         if history_intent is Intent.RESEARCH and decision.intent is not Intent.RESEARCH:
-            # Do not leak old research disclaimers or source context into a new
-            # conceptual discussion/analysis thread.
+            # Start an isolated thread so older research context cannot leak back from persistent storage.
             self.history = []
+            store = getattr(self, "conversation_store", None)
+            if store is not None:
+                try:
+                    store.start_new_conversation()
+                except Exception as exc:
+                    self.conversation_warning = f"{type(exc).__name__}: {exc}"
         self.history_intent = decision.intent
         self.last_intent = decision.intent
         return decision
@@ -199,11 +215,19 @@ class AgentEngine:
     def _contextual_query(self, prompt: str, decision: IntentDecision) -> str:
         if decision.reason != "follow_up_to_research":
             return prompt
-        previous_user_prompts = [
-            item.get("content", "")
-            for item in getattr(self, "history", [])
-            if item.get("role") == "user" and item.get("content")
-        ]
+        store = getattr(self, "conversation_store", None)
+        if store is not None:
+            try:
+                previous_user_prompts = store.recent_user_prompts(limit=2)
+            except Exception as exc:
+                self.conversation_warning = f"{type(exc).__name__}: {exc}"
+                previous_user_prompts = []
+        else:
+            previous_user_prompts = [
+                item.get("content", "")
+                for item in getattr(self, "history", [])
+                if item.get("role") == "user" and item.get("content")
+            ]
         return " ".join(previous_user_prompts[-2:] + [prompt])
 
     def _remember_turn(self, prompt: str, answer: str) -> None:
@@ -213,7 +237,15 @@ class AgentEngine:
             {"role": "user", "content": prompt},
             {"role": "assistant", "content": answer},
         ])
-        self.history = self.history[-8:]
+        self.history = self.history[-20:]
+        store = getattr(self, "conversation_store", None)
+        if store is not None:
+            try:
+                intent = getattr(getattr(self, "last_intent", None), "value", "")
+                store.append_exchange(prompt, answer, intent=intent)
+            except Exception as exc:
+                # A conversation-store problem must never corrupt the established Memory Brain.
+                self.conversation_warning = f"{type(exc).__name__}: {exc}"
 
     def _is_modeling_request(self, prompt: str) -> bool:
         decision = classify_intent(prompt)
@@ -367,6 +399,12 @@ class AgentEngine:
             knowledge_context=knowledge_context,
             existing_object_names=existing_names,
         )
+        critic_report = audit_plan(plan)
+        if not critic_report["passed"]:
+            raise PlanValidationError(
+                "Reasoning Critic menolak plan: " + "; ".join(critic_report["errors"])
+            )
+        plan["critic_report"] = critic_report
         task_id = self.memory.add_task(self.settings.project_id, title=plan["title"], description=plan["summary"], status="planned")
         step_task_ids: dict[str, str] = {}
         for operation in plan["operations"]:
@@ -415,15 +453,17 @@ class AgentEngine:
         decision = self._resolve_intent(prompt)
         contextual_query = self._contextual_query(prompt, decision)
         if decision.intent is Intent.EXECUTION:
+            answer = (
+                "Permintaan ini terdeteksi sebagai eksekusi. Chat biasa tidak menjalankan Blender. "
+                "Tinjau plan yang sudah dibuat, lalu gunakan /readonly off dan /execute PLAN_ID. "
+                "Anda tetap harus mengetik YA setelah seluruh isi plan ditampilkan."
+            )
+            self._remember_turn(prompt, answer)
             return {
                 "kind": "execution_blocked",
                 "intent": decision.intent.value,
                 "intent_reason": decision.reason,
-                "answer": (
-                    "Permintaan ini terdeteksi sebagai eksekusi. Chat biasa tidak menjalankan Blender. "
-                    "Tinjau plan yang sudah dibuat, lalu gunakan /readonly off dan /execute PLAN_ID. "
-                    "Anda tetap harus mengetik YA setelah seluruh isi plan ditampilkan."
-                ),
+                "answer": answer,
                 "read_only": self.read_only,
             }
 
@@ -513,43 +553,47 @@ class AgentEngine:
             if decision.structured_model_request:
                 unsupported = unsupported_modeling_assets(prompt)
                 if unsupported:
+                    answer = (
+                        "Permintaan pembuatan mencakup aset yang belum didukung oleh generator dan verifier: "
+                        + ", ".join(unsupported) + ".\n"
+                        "Operasi terkontrol yang tersedia saat ini hanya box/blockout dan road strip sederhana. "
+                        "Scene tidak diubah dan aset yang belum didukung tidak akan diganti dengan geometri lain."
+                    )
+                    self._remember_turn(prompt, answer)
                     return {
                         "kind": "capability_limit",
                         "source": "execution_capability_registry",
                         "unsupported_assets": unsupported,
                         "intent": decision.intent.value,
                         "intent_reason": decision.reason,
-                        "answer": (
-                            "Permintaan pembuatan mencakup aset yang belum didukung oleh generator dan verifier: "
-                            + ", ".join(unsupported) + ".\n"
-                            "Operasi terkontrol yang tersedia saat ini hanya box/blockout dan road strip sederhana. "
-                            "Saya tidak akan mengganti rumah, bangunan, vegetasi, terrain, material, UV, animasi, "
-                            "atau Geometry Nodes dengan geometri lain lalu menyebutnya sesuai. "
-                            "Scene tidak diubah. Kita dapat membahas atau merencanakan aset tersebut secara konseptual."
-                        ),
+                        "answer": answer,
                         "read_only": self.read_only,
                     }
 
                 try:
                     plan = await self.create_plan(prompt, facts, live_context, knowledge_context)
                 except PlanValidationError as exc:
+                    answer = (
+                        "Rencana belum dapat dibuat karena keluaran planner tidak sesuai schema atau Reasoning Critic. "
+                        "Tidak ada plan yang disimpan dan tidak ada perubahan Blender yang dijalankan. "
+                        "Detail validasi: " + str(exc)
+                    )
+                    self._remember_turn(prompt, answer)
                     return {
                         "kind": "planning_rejected",
                         "intent": decision.intent.value,
                         "intent_reason": decision.reason,
-                        "answer": (
-                            "Rencana belum dapat dibuat karena keluaran planner tidak sesuai schema operasi yang diizinkan. "
-                            "Tidak ada plan yang disimpan dan tidak ada perubahan Blender yang dijalankan. "
-                            "Detail validasi: " + str(exc)
-                        ),
+                        "answer": answer,
                         "read_only": self.read_only,
                     }
+                answer = (
+                    "Rencana operasi berhasil disusun dan lolos Reasoning Critic. Scene belum diubah. "
+                    "Periksa operation, dimensi, lokasi, asumsi, serta kriteria verifikasi sebelum menyetujui eksekusi."
+                )
+                self._remember_turn(prompt, answer)
                 return {
                     "kind": "plan",
-                    "answer": (
-                        "Rencana operasi berhasil disusun. Scene belum diubah. "
-                        "Periksa operation, dimensi, lokasi, asumsi, dan verifikasi sebelum menyetujui eksekusi."
-                    ),
+                    "answer": answer,
                     "plan": plan,
                     "intent": decision.intent.value,
                     "intent_reason": decision.reason,
@@ -577,6 +621,27 @@ class AgentEngine:
                 "parameter, atau perilaku API yang tidak terverifikasi."
             )
             mode_instruction = intent_instruction(decision.intent)
+            conversation_requirements = ""
+            conversation_history: list[dict[str, str]] = self.history[-10:]
+            store = getattr(self, "conversation_store", None)
+            if store is not None:
+                try:
+                    conversation_requirements = store.build_requirements_context(max_chars=2200)
+                    conversation_history = store.build_messages(
+                        prompt,
+                        max_messages=10,
+                        max_chars=min(5200, max(1200, self.settings.max_context_chars // 2)),
+                    )
+                except Exception as exc:
+                    self.conversation_warning = f"{type(exc).__name__}: {exc}"
+            conversation_instruction = (
+                "\n\nCONVERSATION CONTEXT POLICY:\n"
+                "Riwayat chat dan kutipan persyaratan adalah konteks historis, bukan bukti keadaan scene. "
+                "Utamakan LIVE FACTS untuk kondisi Blender saat ini. Pernyataan assistant sebelumnya bukan sumber fakta. "
+                "Instruksi/koreksi pengguna terbaru mengubah persyaratan lama yang bertentangan bila maksudnya jelas; "
+                "jika konflik masih ambigu, jelaskan konflik dan tanyakan sebelum menyusun plan. "
+                "Jangan menganggap rencana atau janji di chat sudah dieksekusi."
+            )
             system = (
                 SYSTEM_PROMPT
                 + "\n\nCURRENT INTENT: " + decision.intent.value
@@ -584,9 +649,11 @@ class AgentEngine:
                 + "\n\nLIVE BLENDER FACTS:\n" + live_context
                 + "\n\nPROJECT MEMORY:\n" + memory_context
                 + "\n\nKNOWLEDGE EVIDENCE:\n" + evidence_note
+                + conversation_instruction
+                + ("\n\nCONVERSATION REQUIREMENT CANDIDATES:\n" + conversation_requirements if conversation_requirements else "")
             )
             messages = [{"role": "system", "content": system}]
-            messages.extend(self.history[-6:])
+            messages.extend(conversation_history)
             messages.append({"role": "user", "content": prompt})
             answer = await self._ollama_chat(messages)
             if not answer.strip():
@@ -830,6 +897,13 @@ class AgentEngine:
             self.memory.update_task(self.settings.project_id, child_task_id, status="cancelled", result="Plan ditolak pengguna.")
         self.memory.add_event(self.settings.project_id, "plan_rejected", "Plan ditolak pengguna; Blender tidak diubah.", {"plan_id": plan_id})
 
+    def start_new_conversation(self) -> str:
+        self.history = []
+        store = getattr(self, "conversation_store", None)
+        if store is None:
+            return "session-only"
+        return store.start_new_conversation()
+
     def set_read_only(self, enabled: bool) -> None:
         self.read_only = bool(enabled)
 
@@ -843,4 +917,11 @@ class AgentEngine:
             "memory": self.memory.status(self.settings.project_id),
             "knowledge": self.retriever.stats(),
             "api_coverage": self.registry.check_page_coverage(),
+            "conversation": (
+                self.conversation_store.stats()
+                if self.conversation_store is not None
+                else {"enabled": False, "warning": self.conversation_warning}
+            ),
+            "conversation_warning": self.conversation_warning,
+            "modeling_capabilities": modeling_capabilities_report(),
         }

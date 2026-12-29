@@ -12,6 +12,7 @@ from knowledge_brain import KnowledgeBase
 from .config import Settings
 from .docs_sync import sync_official_docs
 from .engine import AgentEngine
+from .cognitive_core import run_cognitive_evaluation
 from .retrieval import HybridRetriever, OllamaEmbedder
 from .memory_recovery import (
     audit_memory_database,
@@ -123,6 +124,12 @@ def cmd_memory_audit(settings: Settings) -> int:
     return 0 if report.get("safe_to_open") else 2
 
 
+def cmd_cognitive_audit() -> int:
+    report = run_cognitive_evaluation()
+    _print(report)
+    return 0 if report.get("ready") else 2
+
+
 def cmd_memory_init(args: argparse.Namespace, settings: Settings) -> int:
     if not args.confirm_new:
         print("Tidak ada perubahan. Jalankan dengan --confirm-new hanya untuk membuat database baru yang memang belum ada.")
@@ -178,7 +185,8 @@ async def run_interactive(settings: Settings) -> int:
         print("NUSANTARA AI — FULL LOCAL ENGINE")
         print(f"Model: {settings.model} | Project: {settings.project_id}")
         print(f"Blender MCP tools: {len(status['mcp_tools'])} | READ-ONLY: {engine.read_only}")
-        print("Perintah: /help /status /memory /readonly on|off /execute PLAN_ID /reject PLAN_ID /knowledge /exit")
+        print("Perintah: /help /status /memory /newchat /readonly on|off /execute PLAN_ID /reject PLAN_ID /knowledge /exit")
+        print("Cognitive Core: persistent conversation + plan critic; audit: uv run nusantara-ai cognitive-audit")
         print('Multiline: ketik """ pada baris sendiri, tulis prompt, lalu tutup dengan """; atau gunakan \\ di akhir baris.')
         print("Scope modeling awal: box/blockout dan road strip. Aset kompleks belum dieksekusi otomatis.")
         print("=" * 76)
@@ -194,7 +202,7 @@ async def run_interactive(settings: Settings) -> int:
             if lower in {"/exit", "/quit", "/keluar"}:
                 break
             if lower in {"/help", "/bantuan"}:
-                print("Perintah: /status, /memory, /knowledge, /readonly on|off, /execute PLAN_ID, /reject PLAN_ID, /exit")
+                print("Perintah: /status, /memory, /newchat, /knowledge, /readonly on|off, /execute PLAN_ID, /reject PLAN_ID, /exit")
                 print('Multiline: ketik """ pada baris sendiri, tulis prompt pada baris berikutnya, lalu tutup dengan """ .')
                 continue
             if lower == "/status":
@@ -203,6 +211,10 @@ async def run_interactive(settings: Settings) -> int:
             if lower == "/memory":
                 print(engine.memory.build_context_packet(settings.project_id, max_chars=9000))
                 _print(engine.memory_ext.get_task_graph(settings.project_id))
+                continue
+            if lower == "/newchat":
+                conversation_id = engine.start_new_conversation()
+                print(f"[CONVERSATION] Thread baru aktif: {conversation_id}. Riwayat thread lama tetap tersimpan.")
                 continue
             if lower == "/readonly on":
                 engine.set_read_only(True)
@@ -276,6 +288,7 @@ def main(argv: list[str] | None = None) -> int:
     search.add_argument("query", nargs="+")
     search.add_argument("--top-k", type=int, default=6)
     sub.add_parser("doctor", help="Periksa kesehatan Knowledge Brain")
+    sub.add_parser("cognitive-audit", help="Evaluasi deterministik Cognitive Core v1 tanpa Blender/Ollama")
     sub.add_parser("memory-audit", help="Audit database Memory Brain tanpa membuat/mengubah database")
     memory_init = sub.add_parser("memory-init", help="Buat database baru hanya jika path target belum ada")
     memory_init.add_argument("--confirm-new", action="store_true", help="Konfirmasi membuat database baru tanpa menimpa file")
@@ -304,6 +317,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_search(argparse.Namespace(query=" ".join(args.query), top_k=args.top_k), settings)
     if args.command == "doctor":
         return cmd_doctor(settings)
+    if args.command == "cognitive-audit":
+        return cmd_cognitive_audit()
     if args.command == "memory-audit":
         return cmd_memory_audit(settings)
     if args.command == "memory-init":
