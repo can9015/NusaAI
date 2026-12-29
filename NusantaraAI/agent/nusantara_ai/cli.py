@@ -23,6 +23,34 @@ from .memory_recovery import (
 )
 
 
+def read_multiline_prompt(input_fn=input, output_fn=print) -> str:
+    """Read one prompt using explicit delimiters or a trailing backslash."""
+    first = input_fn("\nKamu> ")
+    if first.strip().startswith("/"):
+        return first.strip()
+
+    if first.strip() == '"""':
+        output_fn('Mode multiline aktif. Akhiri dengan satu baris berisi tiga tanda kutip: """')
+        lines: list[str] = []
+        while True:
+            line = input_fn("... ")
+            if line.strip() == '"""':
+                return "\n".join(lines).strip()
+            lines.append(line)
+
+    if first.rstrip().endswith("\\"):
+        lines = [first.rstrip()[:-1]]
+        while True:
+            line = input_fn("... ")
+            if line.rstrip().endswith("\\"):
+                lines.append(line.rstrip()[:-1])
+                continue
+            lines.append(line)
+            return "\n".join(lines).strip()
+
+    return first.strip()
+
+
 def _print(value: Any) -> None:
     print(json.dumps(value, ensure_ascii=False, indent=2, default=str))
 
@@ -148,19 +176,26 @@ async def run_interactive(settings: Settings) -> int:
         print("NUSANTARA AI — FULL LOCAL ENGINE")
         print(f"Model: {settings.model} | Project: {settings.project_id}")
         print(f"Blender MCP tools: {len(status['mcp_tools'])} | READ-ONLY: {engine.read_only}")
-        print("Perintah: /status /memory /readonly on|off /execute PLAN_ID /reject PLAN_ID /knowledge /exit")
+        print("Perintah: /help /status /memory /readonly on|off /execute PLAN_ID /reject PLAN_ID /knowledge /exit")
+        print('Multiline: ketik """ pada baris sendiri, tulis prompt, lalu tutup dengan """; atau gunakan \\ di akhir baris.')
         print("Scope modeling awal: box/blockout dan road strip. Aset kompleks belum dieksekusi otomatis.")
         print("=" * 76)
         while True:
             try:
-                text = input("\nKamu> ").strip()
+                text = read_multiline_prompt()
             except (EOFError, KeyboardInterrupt):
-                break
+                print("
+[INPUT] Prompt dibatalkan.")
+                continue
             if not text:
                 continue
             lower = text.casefold()
             if lower in {"/exit", "/quit", "/keluar"}:
                 break
+            if lower in {"/help", "/bantuan"}:
+                print("Perintah: /status, /memory, /knowledge, /readonly on|off, /execute PLAN_ID, /reject PLAN_ID, /exit")
+                print('Multiline: ketik """ pada baris sendiri, tulis prompt pada baris berikutnya, lalu tutup dengan """ .')
+                continue
             if lower == "/status":
                 _print(engine.status())
                 continue
