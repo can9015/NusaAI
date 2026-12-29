@@ -1,6 +1,10 @@
 import unittest
 
-from nusantara_ai.response_guard import strip_unrequested_python_blocks
+from nusantara_ai.response_guard import (
+    is_obviously_incomplete,
+    remove_trailing_incomplete_marker,
+    strip_unrequested_python_blocks,
+)
 
 
 class ResponseGuardTests(unittest.TestCase):
@@ -34,6 +38,15 @@ class ResponseGuardTests(unittest.TestCase):
         )
         self.assertEqual(count, 1)
         self.assertNotIn("print('hello')", cleaned)
+
+    def test_dangling_markdown_bullet_is_detected_and_removed_before_continuation(self):
+        answer = "## Struktur koleksi\\n*"
+        self.assertTrue(is_obviously_incomplete(answer))
+        self.assertEqual(remove_trailing_incomplete_marker(answer), "## Struktur koleksi")
+
+    def test_completed_markdown_bullet_is_not_flagged(self):
+        answer = "## Struktur koleksi\\n* Koleksi utama berisi subkoleksi."
+        self.assertFalse(is_obviously_incomplete(answer))
 
     def test_no_code_answer_is_unchanged(self):
         answer = "Jawaban konseptual tanpa kode."
