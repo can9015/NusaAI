@@ -123,17 +123,17 @@ License metadata is source-specific. The Blender Manual and Developer Documentat
 
 ## Knowledge commands
 
-```powershell
-uv run nusantara-ai index --path .\knowledge_sources --version "Blender 5.3"
-uv run nusantara-ai search "bpy.data.objects.new"
-uv run nusantara-ai doctor
-```
+    uv run nusantara-ai sync-docs --version 5.3 --kind both
+    uv run nusantara-ai index --path .\knowledge_sources\nusaai_project --version "Blender 5.3 + Flutter Scene 0.25.1"
+    uv run nusantara-ai search "bpy.data.objects.new"
+    uv run nusantara-ai search "Flutter Scene GLB fsceneb buildScenes"
+    uv run nusantara-ai doctor
 
-Semantic embeddings are optional and off by default. Only after selecting and pulling an embedding model in Ollama should you set `NUSA_EMBED_MODEL`, then run:
+The repository includes a reviewed project knowledge pack under knowledge_sources\nusaai_project. These curated Markdown notes are tracked by Git; downloaded official Blender documentation and the local database remain ignored local data. The combined source version begins with Blender 5.3 so the existing retriever keeps the Blender API version gate while also including the matching Flutter Scene 0.25.1 project references. Do not index the entire mixed-version knowledge_sources root under one version label.
 
-```powershell
-uv run nusantara-ai embeddings --limit 2000 --batch-size 24
-```
+Semantic embeddings are optional and off by default. Only after selecting and pulling an embedding model in Ollama should you set NUSA_EMBED_MODEL, then run:
+
+    uv run nusantara-ai embeddings --limit 2000 --batch-size 24
 
 Start with a limited sample. A full embedding index over 143k+ documentation chunks can consume substantial disk, RAM and time; do not enable it just because the feature exists.
 

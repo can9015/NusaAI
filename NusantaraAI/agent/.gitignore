@@ -21,7 +21,11 @@ credentials/
 
 # Local knowledge, memory and generated Blender snapshots
 runtime/
-knowledge_sources/
+# Downloaded docs stay local/ignored; only curated project notes are tracked.
+knowledge_sources/*
+!knowledge_sources/nusaai_project/
+knowledge_sources/nusaai_project/*
+!knowledge_sources/nusaai_project/*.md
 latest_scene_facts.json
 *.sqlite3
 *.sqlite3-wal
