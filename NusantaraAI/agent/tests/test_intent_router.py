@@ -73,6 +73,13 @@ class IntentRouterTests(unittest.TestCase):
             )
         )
 
+    def test_planning_contract_preserves_historical_snapshot_boundary(self):
+        from nusantara_ai.intent_router import intent_instruction
+        instruction = intent_instruction(Intent.PLANNING)
+        self.assertIn("snapshot historis", instruction)
+        self.assertIn("bukan bukti", instruction)
+        self.assertIn("prasyarat", instruction)
+
     def test_live_facts_are_only_requested_for_scene_questions_or_plans(self):
         self.assertTrue(needs_live_facts("Berapa dimensi Cube pada scene saat ini?"))
         self.assertFalse(needs_live_facts("Jelaskan konsep dimensi mesh 3D."))
