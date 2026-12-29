@@ -5,7 +5,7 @@ from nusantara_ai.response_guard import strip_unrequested_python_blocks
 
 class ResponseGuardTests(unittest.TestCase):
     def test_unrequested_python_block_is_removed(self):
-        answer = "Penjelasan.\n\`\`\`python\nbpy.ops.object.delete()\n\`\`\`"
+        answer = "Penjelasan.\n```python\nbpy.ops.object.delete()\n```"
         cleaned, count = strip_unrequested_python_blocks(
             "Jelaskan konsep collection Blender.", answer
         )
@@ -14,7 +14,7 @@ class ResponseGuardTests(unittest.TestCase):
         self.assertIn("dihilangkan", cleaned)
 
     def test_explicit_code_request_keeps_python_block_for_validation(self):
-        answer = "Contoh:\n\`\`\`python\nprint('hello')\n\`\`\`"
+        answer = "Contoh:\n```python\nprint('hello')\n```"
         cleaned, count = strip_unrequested_python_blocks(
             "Tuliskan contoh kode Python.", answer
         )
@@ -22,7 +22,7 @@ class ResponseGuardTests(unittest.TestCase):
         self.assertEqual(cleaned, answer)
 
     def test_non_python_fences_are_not_removed(self):
-        answer = "Diagram:\n\`\`\`mermaid\ngraph TD; A-->B\n\`\`\`"
+        answer = "Diagram:\n```mermaid\ngraph TD; A-->B\n```"
         cleaned, count = strip_unrequested_python_blocks("Jelaskan alur.", answer)
         self.assertEqual(count, 0)
         self.assertEqual(cleaned, answer)
