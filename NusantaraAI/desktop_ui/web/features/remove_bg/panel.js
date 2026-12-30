@@ -13,7 +13,7 @@ const removeBg=(()=>{
  <div class="tools">
   <div class="palette"><button class="sw-c sw-t" data-c="" title="Transparan"></button>${COLORS.map(c=>`<button class="sw-c" data-c="${c}" style="background:${c}" title="${c}"></button>`).join('')}<input type="color" value="#0b6e6e" title="Warna lain"></div>
   <div class="info"></div>
-  <div class="actions"><button class="primary done" data-a="save">⬇ Download hasil</button><button class="done" data-a="orig">⬇ File original</button><button class="done" data-a="reset">Reset crop</button><button data-a="add">＋ Add file</button></div>
+  <div class="actions"><button class="primary done" data-a="save">⬇ Download hasil</button><button class="done" data-a="copy">⧉ Salin gambar</button><button class="done" data-a="orig">⬇ File original</button><button class="done" data-a="reset">Reset crop</button><button data-a="add">＋ Add file</button></div>
  </div>
  <div class="strip"></div>
  <input type="file" accept="image/png,image/jpeg,image/webp,image/bmp" multiple hidden>`;
@@ -119,6 +119,11 @@ const removeBg=(()=>{
   if(added.length){items.push(...added);active=added[0].id;show();strip.querySelector('.on')?.scrollIntoView({block:'nearest',inline:'nearest'});work()}
   if(skipped.length)say('Dilewati (bukan gambar yang didukung atau lebih dari 20 MB): '+skipped.join(', '));
  }
+ function copy_(btn,it){
+  const done=t=>{btn.textContent=t;setTimeout(()=>btn.textContent='⧉ Salin gambar',1500)};
+  clip.copyImage(new Promise(ok=>paint(document.createElement('canvas'),it,area(it)).toBlob(ok,'image/png')))
+   .then(()=>done('✓ Disalin'),()=>done('Gagal menyalin'));
+ }
  function setColor(c){const it=current();if(!it?.img)return;it.color=c;thumb(it);show()}
  function toggle(open=root.hidden){
   root.hidden=!open;menuBtn.classList.toggle('on',open);
@@ -144,6 +149,7 @@ const removeBg=(()=>{
   if(a==='add')input.click();
   if(a==='save')api().save_image(it.name.replace(/\.[^.]*$/,'')+'-hasil.png',result(it));
   if(a==='orig')api().save_image(it.name,it.src);
+  if(a==='copy')copy_(e.target,it);
   if(a==='reset'){Object.assign(it.crop,{x:0,y:0,w:1,h:1});show()}
  });
  // perbarui thumbnail setelah selesai menggeser crop
@@ -166,5 +172,5 @@ const removeBg=(()=>{
  panel=(t,html)=>{toggle(false);basePanel(t,html)};
 
  show();
- return {toggle,add};
+ return {toggle,add,isOpen:()=>!root.hidden};
 })();
