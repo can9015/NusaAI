@@ -4,6 +4,8 @@ from wsgiref.simple_server import WSGIServer
 
 import webview
 
+import window_icon
+
 from core.api import Api
 from core.server import Server
 
@@ -16,8 +18,9 @@ if __name__ == "__main__":
     server.start()
     api = Api(server)
     api._window = webview.create_window(
-        "NusantaraAI", str(Path(__file__).parent / "web" / "index.html"),
+        "OnoAI", str(Path(__file__).parent / "web" / "index.html"),
         js_api=api, width=1200, height=800, min_size=(760, 560))
+    window_icon.apply(api._window)
     try:
         webview.start()
     finally:

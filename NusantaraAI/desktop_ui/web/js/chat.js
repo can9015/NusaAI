@@ -35,7 +35,7 @@ function render(){
  const c=chat(), box=document.getElementById('chat'), bottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;
  const opened=[...msgs.querySelectorAll('details[open]')].map(d=>d.dataset.k);
  const h=new Date().getHours(), greet=h<11?'Selamat pagi':h<15?'Selamat siang':h<18?'Selamat sore':'Selamat malam';
- msgs.innerHTML=c?c.messages.map((m,i)=>m.role==='user'?`<div style="text-align:right">${(m.files||[]).map(f=>chip(f,-1)).join('')}</div><div class="user">${esc(m.text)}</div><div class="uact muted"><button title="Salin pesan" onclick="copyMsg(this,${i})">${icons.ui('copy')} Salin</button></div>`:aiHtml(m,i,i===c.messages.length-1)).join(''):`<div id="home"><span>◆</span> ${greet}</div>`;
+ msgs.innerHTML=c?c.messages.map((m,i)=>m.role==='user'?`<div style="text-align:right">${(m.files||[]).map(f=>chip(f,-1)).join('')}</div><div class="user">${esc(m.text)}</div><div class="uact muted"><button title="Salin pesan" onclick="copyMsg(this,${i})">${icons.ui('copy')} Salin</button></div>`:aiHtml(m,i,i===c.messages.length-1)).join(''):`<div id="home"><img src="assets/brand/onoai.svg" alt=""> ${greet}</div>`;
  msgs.querySelectorAll('details').forEach(d=>d.open=opened.includes(d.dataset.k));
  box.style.flex=c?'1':'0 0 auto'; input.placeholder=c?'Reply…':'Ada yang bisa saya bantu?';
  title.textContent=c?c.title:''; more.hidden=!c; go_();

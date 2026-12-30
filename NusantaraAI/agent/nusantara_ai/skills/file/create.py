@@ -76,7 +76,7 @@ def _check(document: str, fmt: str) -> str:
 
 async def create(model: Any, prompt: str, fmt: str, *, history=None, current: str = "", title: str = "") -> dict:
     guide = _GUIDE.get(fmt) or f"Balas HANYA isi file .{fmt}, tanpa penjelasan dan tanpa pagar kode."
-    system = ("Anda asisten Nusantara AI yang membuat file sesuai permintaan. Pahami bahasa sehari-hari dan "
+    system = ("Anda asisten OnoAI yang membuat file sesuai permintaan. Pahami bahasa sehari-hari dan "
               "konteks percakapan. Gunakan Bahasa Indonesia yang baku tanpa salah ketik, kecuali diminta lain. "
               "Jangan mengarang data pribadi; beri isian seperti [Nama] bila tidak diketahui.\n" + guide)
     past = [{"role": h["role"], "content": h["content"][:1500]} for h in (history or [])[-4:]
