@@ -10,8 +10,8 @@ const docPanel=(()=>{
 
  const root=document.createElement('aside');
  root.id='docp';root.hidden=true;
- root.innerHTML=`<div class="head"><h3></h3><button data-a="close" title="Tutup">×</button></div>
- <div class="tabs"><button data-a="view" class="on">Pratinjau</button><button data-a="edit">Edit</button><span class="grow"></span><button data-a="copy">⧉ Salin</button></div>
+ root.innerHTML=`<div class="head"><h3></h3><button data-a="close" title="Tutup">${icons.ui('close')}</button></div>
+ <div class="tabs"><button data-a="view" class="on">Pratinjau</button><button data-a="edit">Edit</button><span class="grow"></span><button data-a="copy">${icons.ui('copy')} Salin</button></div>
  <div class="paper"></div><iframe sandbox="" title="Preview halaman web" hidden></iframe><textarea spellcheck="true" lang="id" aria-label="Isi dokumen" hidden></textarea>
  <p class="status muted" role="status"></p>
  <div class="actions"></div>`;
@@ -50,7 +50,7 @@ const docPanel=(()=>{
   art=a;toggle(true);say('');
   $('h3').innerHTML=icons.file('x.'+(a.image?'png':a.format||'docx'))+' '+esc(a.title||'Hasil');editor.value=a.document||'';
   $('.tabs').hidden=!!a.image;
-  $('.actions').innerHTML=downloads(a).map((f,i)=>`<button data-f="${esc(f)}" class="${f===a.format||a.image||!i&&a.format==='svg'?'primary':''}">${icons.file('x.'+f)} ⬇ ${esc(label(f))}</button>`).join('');
+  $('.actions').innerHTML=downloads(a).map((f,i)=>`<button data-f="${esc(f)}" class="${f===a.format||a.image||!i&&a.format==='svg'?'primary':''}">${icons.file('x.'+f)} ${icons.ui('download')} ${esc(label(f))}</button>`).join('');
   tab(false);
  }
  root.addEventListener('click',async e=>{
