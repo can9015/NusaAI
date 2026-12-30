@@ -24,15 +24,15 @@ function aiHtml(m,i,last){
  const live=busy&&last;
  return `<div class="ai">${m.steps.map(s=>`<details data-k="${i}-${esc(s.id)}"><summary>${esc(s.label)}</summary>${esc(s.body)}</details>`).join('')}
  ${md(m.text)}${m.art.map(a=>a.image?`<img src="${esc(a.image)}" style="max-width:100%">`:`<details><summary>${esc(a.title||'Artifact')}</summary>${esc(a.content)}</details>`).join('')}
- ${live?`<div class="muted thinking">${esc(m.status||'Berpikir…')} <span id="elapsed"></span></div>`:''}
+ ${live?`<div class="muted thinking"><span class="wave"><i></i><i></i><i></i><i></i></span>${esc((m.status||'Berpikir').replace(/…$/,''))} <span id="elapsed"></span></div>`:''}
  ${m.error?`<div class="error">${esc(m.error)} <button onclick="regen()">Try again</button></div>`:''}
- ${live?'':`<div class="muted"><button onclick="copy(chat().messages[${i}].text)">Copy</button><button onclick="speak(${i})">Read aloud</button>${last?'<button onclick="regen()">Regenerate</button>':''}</div>`}</div>`;
+ ${live?'':`<div class="muted"><button title="Salin balasan" onclick="copyMsg(this,${i})">⧉ Salin</button><button title="Bacakan" onclick="speak(this,${i})">${speaking===cur+':'+i?'■ Berhenti':'🔊 Bacakan'}</button>${last?'<button title="Buat ulang jawaban" onclick="regen()">↻ Ulangi</button>':''}</div>`}</div>`;
 }
 function render(){
  const c=chat(), box=document.getElementById('chat'), bottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;
  const opened=[...msgs.querySelectorAll('details[open]')].map(d=>d.dataset.k);
  const h=new Date().getHours(), greet=h<11?'Selamat pagi':h<15?'Selamat siang':h<18?'Selamat sore':'Selamat malam';
- msgs.innerHTML=c?c.messages.map((m,i)=>m.role==='user'?`<div style="text-align:right">${(m.files||[]).map(f=>chip(f,-1)).join('')}</div><div class="user">${esc(m.text)}</div>`:aiHtml(m,i,i===c.messages.length-1)).join(''):`<div id="home"><span>◆</span> ${greet}</div>`;
+ msgs.innerHTML=c?c.messages.map((m,i)=>m.role==='user'?`<div style="text-align:right">${(m.files||[]).map(f=>chip(f,-1)).join('')}</div><div class="user">${esc(m.text)}</div><div class="uact muted"><button title="Salin pesan" onclick="copyMsg(this,${i})">⧉ Salin</button></div>`:aiHtml(m,i,i===c.messages.length-1)).join(''):`<div id="home"><span>◆</span> ${greet}</div>`;
  msgs.querySelectorAll('details').forEach(d=>d.open=opened.includes(d.dataset.k));
  box.style.flex=c?'1':'0 0 auto'; input.placeholder=c?'Reply…':'Ada yang bisa saya bantu?';
  title.textContent=c?c.title:''; more.hidden=!c; go_();
@@ -40,7 +40,7 @@ function render(){
   .map(x=>`<div class="row"><button class="grow" onclick="open_('${x.id}')">${esc(x.title)}</button><button onclick="menu('${x.id}')">⋯</button></div>`).join('');
  if(bottom)box.scrollTop=box.scrollHeight;
 }
-function go_(){document.getElementById('go').textContent=busy?'■':'↑'}
+function go_(){document.querySelector('[title=Kembali]').disabled=pos<=0;document.querySelector('[title=Maju]').disabled=pos>=hist.length-1;document.getElementById('go').textContent=busy?'■':'↑'}
 function open_(id,nohist){cur=id;if(!nohist){hist=hist.slice(0,pos+1);hist.push(id);pos++}render();input.focus()}
 function go(d){if(hist[pos+d]!==undefined){pos+=d;open_(hist[pos],true)}}
 function panel(t,html){side.style.display='block';side.innerHTML=`<button onclick="side.style.display='none'">×</button><h3>${esc(t)}</h3>${html}`}
@@ -57,9 +57,15 @@ function menu(id){const c=chats.find(x=>x.id===id);
  ex.onclick=()=>api().export('chat.md',c.messages.map(m=>`## ${m.role}\n\n${m.text}`).join('\n\n'));
  del.onclick=()=>{if(del.textContent==='Delete')return del.textContent='Klik lagi untuk hapus';if(busy&&id===run?.chat)stop();chats=chats.filter(x=>x.id!==id);save();side.style.display='none';open_(cur===id?null:cur)};
 }
-const copy=t=>navigator.clipboard.writeText(t);
+const copy=t=>navigator.clipboard.writeText(t).catch(()=>{const a=document.body.appendChild(document.createElement('textarea'));a.value=t;a.select();document.execCommand('copy');a.remove()});
+function copyMsg(btn,i){copy(chat().messages[i].text).then(()=>{btn.textContent='✓ Disalin';setTimeout(()=>btn.textContent='⧉ Salin',1500)})}
 const share=()=>chat()&&copy(chat().messages.map(m=>m.text).join('\n\n')).then(()=>panel('Share','Percakapan disalin ke clipboard.'));
-function speak(i){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(chat().messages[i].text);u.lang='id-ID';speechSynthesis.speak(u)}
+let speaking=null;
+function speak(btn,i){
+ const key=cur+':'+i, stopIt=speaking===key&&speechSynthesis.speaking;speechSynthesis.cancel();speaking=null;
+ if(!stopIt){const u=new SpeechSynthesisUtterance(chat().messages[i].text.replace(/```[\s\S]*?```/g,' ').replace(/[*#`>|_]/g,''));u.lang='id-ID';u.onend=u.onerror=()=>{if(speaking===key){speaking=null;render()}};speaking=key;speechSynthesis.speak(u)}
+ render();
+}
 function voice(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return panel('Suara','Input suara tidak tersedia. Tekan Win+H untuk dikte Windows.');const r=new R();r.lang='id-ID';r.onresult=e=>input.value+=e.results[0][0].transcript;r.onerror=()=>panel('Suara','Gagal merekam. Tekan Win+H untuk dikte Windows.');r.start()}
 function chips_(){chips.innerHTML=files.map(chip).join('')}
 function addFiles(l){for(const f of l){if(f.size>20e6){panel('File terlalu besar',esc(f.name)+' melebihi 20 MB.');continue}const r=new FileReader();r.onload=()=>{files.push({name:f.name,type:f.type,size:f.size,data:r.result});chips_()};r.readAsDataURL(f)}}
