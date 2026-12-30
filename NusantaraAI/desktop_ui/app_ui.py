@@ -1,10 +1,15 @@
 """Launcher NusantaraAI Desktop: server otomatis + jendela."""
 from pathlib import Path
+from wsgiref.simple_server import WSGIServer
 
 import webview
 
 from core.api import Api
 from core.server import Server
+
+# Server file bawaan pywebview hanya menampung 5 koneksi antre. Di Windows, koneksi
+# selebihnya bisa ditolak sehingga sebagian JS tidak termuat (dialog kosong).
+WSGIServer.request_queue_size = 128
 
 if __name__ == "__main__":
     server = Server()

@@ -1,0 +1,22 @@
+# Folder fitur
+
+Satu fitur = satu folder dengan nama yang sama di dua tempat:
+
+| Bagian | Lokasi |
+| --- | --- |
+| Python (dipanggil dari jendela) | `desktop_ui/features/<nama_fitur>/` |
+| Tampilan (JS dan CSS) | `desktop_ui/web/features/<nama_fitur>/` |
+
+Berkas tampilan harus berada di bawah `web/` karena jendela hanya memuat berkas dari folder itu.
+
+## Menambah fitur baru
+
+1. Buat `features/<nama>/api.py` berisi satu kelas, misalnya `NamaApi`.
+2. Tambahkan kelas itu ke `class Api(...)` di `core/api.py`.
+3. Buat `web/features/<nama>/` berisi JS dan CSS fitur.
+4. Di `web/index.html` tambahkan tombol menu, `<link>` CSS, dan `<script>`.
+
+## Fitur yang ada
+
+- `remove_bg`: panel Remove BG (hapus latar, crop, ganti warna latar, unduh).
+  Memakai skill backend `agent/nusantara_ai/skills/remove_bg`.
