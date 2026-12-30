@@ -4,7 +4,9 @@ import os
 import uuid
 from pathlib import Path
 
-DIR = Path(os.getenv("APPDATA", str(Path.home()))) / "NusantaraAI"
+# Versi ter-install memakai folder data sendiri agar tidak tercampur dengan versi pengembangan
+INSTALLED = (Path(__file__).resolve().parents[2] / "installed.flag").is_file()
+DIR = Path(os.getenv("APPDATA", str(Path.home()))) / ("OnoAI" if INSTALLED else "NusantaraAI")
 FILE = DIR / "settings.json"
 DEFAULT = {"name": "", "photo": "", "theme": "light", "font": 15, "wrap": False, "sound": False,
            "history": True, "web": True, "memory": True, "break_minutes": 0, "plugins": {"blender": False, "code": True}}

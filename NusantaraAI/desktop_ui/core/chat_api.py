@@ -8,7 +8,9 @@ import webview
 
 import bridge
 
-DATA = Path(os.getenv("APPDATA", str(Path.home()))) / "NusantaraAI" / "ui_history.json"
+from . import store
+
+DATA = store.DIR / "ui_history.json"
 
 
 class Api:

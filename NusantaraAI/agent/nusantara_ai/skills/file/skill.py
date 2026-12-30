@@ -29,7 +29,11 @@ _QUESTION_LIMIT = 12000
 def is_background_request(prompt: str) -> bool:
     """Permintaan soal latar tetap ditangani Remove BG, kecuali jelas diminta membaca."""
     reading = re.search(r"\b(baca|ketik|salin|transkrip|tulis|tuliskan|tulisan|jelaskan)", normalize(prompt))
-    return not reading and parse_background(prompt) is not None
+    if reading:
+        return False
+    # "ubah background" tanpa warna tetap ke Remove BG, yang akan menjelaskan caranya
+    wants_edit = re.search(r"\b(ubah|ganti|edit)\w*\s+(back\s*ground|bac?k?gro?u?n?d|latar|bg)\b", normalize(prompt))
+    return parse_background(prompt) is not None or bool(wants_edit)
 
 
 def target_format(prompt: str) -> str | None:

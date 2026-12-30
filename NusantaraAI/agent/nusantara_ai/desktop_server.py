@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import base64
 import ipaddress
 import secrets
@@ -75,7 +76,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.token = token
         try:
             # Universal startup connects only to Ollama. Blender is lazy-loaded per request.
-            await agent.connect()
+            with contextlib.suppress(Exception):
+                await agent.connect()
             yield
         finally:
             await agent.close()
@@ -111,6 +113,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/chat")
     async def chat(request: ChatRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
         require_token(authorization)
+        with contextlib.suppress(Exception):
+            await agent.connect()
         remembered, titles = recall(request.message, request.memory)
         context = "\n\n".join(filter(None, (remembered, websearch.as_context(request.sources))))
         token_ = extra_context.set(context)

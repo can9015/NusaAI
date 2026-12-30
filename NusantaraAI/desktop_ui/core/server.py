@@ -11,7 +11,7 @@ from pathlib import Path
 
 import bridge
 
-from .store import DIR
+from .store import DIR, INSTALLED
 
 AGENT = Path(__file__).resolve().parents[2] / "agent"
 
@@ -31,6 +31,10 @@ class Server:
             port = s.getsockname()[1]
         bridge.URL, bridge.TOKEN = f"http://127.0.0.1:{port}", self.token
         env = {**os.environ, "NUSA_API_HOST": "127.0.0.1", "NUSA_API_PORT": str(port), "NUSA_API_TOKEN": self.token}
+        if INSTALLED:
+            data = Path(os.getenv("LOCALAPPDATA", str(Path.home()))) / "OnoAI"
+            env.setdefault("NUSA_RUNTIME_DIR", str(data / "runtime"))
+            env.setdefault("NUSA_KNOWLEDGE_DIR", str(data / "knowledge_sources"))
         DIR.mkdir(parents=True, exist_ok=True)
         with open(DIR / "server.log", "w", encoding="utf-8") as log:
             self.proc = subprocess.Popen(
