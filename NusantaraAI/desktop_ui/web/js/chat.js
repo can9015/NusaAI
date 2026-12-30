@@ -19,12 +19,15 @@ function md(t){
   }).join('');
  }).join('');
 }
-const chip=(f,i)=>`<span class="chip">${f.type.startsWith('image/')&&f.data?`<img src="${esc(f.data)}" alt="">`:'📄'} ${esc(f.name)} <span class="muted">${(f.size/1024).toFixed(0)} KB</span>${i>=0?`<button onclick="files.splice(${i},1);chips_()">×</button>`:''}</span>`;
+const isImg=f=>f.type.startsWith('image/')&&f.data;
+const chip=(f,i)=>isImg(f)?`<span class="thumb"><img src="${esc(f.data)}" alt="${esc(f.name)}" title="${esc(f.name)}">${i>=0?`<button title="Hapus" onclick="files.splice(${i},1);chips_()">×</button>`:''}</span>`:`<span class="chip">${f.type.startsWith('image/')&&f.data?`<img src="${esc(f.data)}" alt="">`:'📄'} ${esc(f.name)} <span class="muted">${(f.size/1024).toFixed(0)} KB</span>${i>=0?`<button onclick="files.splice(${i},1);chips_()">×</button>`:''}</span>`;
+const saveImg=(i,n)=>{const a=chat().messages[i].art[n];api().save_image(a.title,a.image)};
+function preview(i){const pics=(chat().messages[i-1]?.sent||[]).filter(isImg);return pics.map(f=>`<div class="proc"><img src="${esc(f.data)}" alt=""><span class="timer"></span></div>`).join('')}
 function aiHtml(m,i,last){
  const live=busy&&last;
  return `<div class="ai">${m.steps.map(s=>`<details data-k="${i}-${esc(s.id)}"><summary>${esc(s.label)}</summary>${esc(s.body)}</details>`).join('')}
- ${md(m.text)}${m.art.map(a=>a.image?`<img src="${esc(a.image)}" style="max-width:100%">`:`<details><summary>${esc(a.title||'Artifact')}</summary>${esc(a.content)}</details>`).join('')}
- ${live?`<div class="muted thinking"><span class="wave"><i></i><i></i><i></i><i></i></span>${esc((m.status||'Berpikir').replace(/…$/,''))} <span id="elapsed"></span></div>`:''}
+ ${md(m.text)}${m.art.map((a,n)=>a.image?`<figure class="result"><img src="${esc(a.image)}" alt="${esc(a.title)}"><button onclick="saveImg(${i},${n})">⬇ Simpan PNG</button></figure>`:`<details><summary>${esc(a.title||'Artifact')}</summary>${esc(a.content)}</details>`).join('')}
+ ${live?preview(i):''}${live?`<div class="muted thinking"><span class="wave"><i></i><i></i><i></i><i></i></span>${esc((m.status||'Berpikir').replace(/…$/,''))} <span id="elapsed"></span></div>`:''}
  ${m.error?`<div class="error">${esc(m.error)} <button onclick="regen()">Try again</button></div>`:''}
  ${live?'':`<div class="muted"><button title="Salin balasan" onclick="copyMsg(this,${i})">⧉ Salin</button><button title="Bacakan" onclick="speak(this,${i})">${speaking===cur+':'+i?'■ Berhenti':'🔊 Bacakan'}</button>${last?'<button title="Buat ulang jawaban" onclick="regen()">↻ Ulangi</button>':''}</div>`}</div>`;
 }
@@ -76,8 +79,10 @@ function send(){
 }
 function ask_(c){
  const u=c.messages.at(-1), history=c.messages.slice(0,-1).map(m=>({role:m.role,content:m.text}));
+ // perintah lanjutan soal latar memakai gambar terakhir
+ u.sent=u.files?.length?u.files:/background|bagro|latar|\bbg\b/i.test(u.text)?[...c.messages].reverse().find(x=>x.files?.some(isImg))?.files.filter(isImg)||[]:[];
  const m={role:'assistant',text:'',steps:[],art:[],error:''};c.messages.push(m);busy=true;run={id:'r'+Date.now(),chat:c.id,m,start:Date.now()};render();
- api().send(run.id,{message:u.text,files:u.files,history,model:model.value,level:level.value,mode:mode.value.toLowerCase(),kind:kind.value.toLowerCase()});
+ api().send(run.id,{message:u.text,files:u.sent,history,model:model.value,level:level.value,mode:mode.value.toLowerCase(),kind:kind.value.toLowerCase()});
 }
 function step(m,id,label,body,append){let s=m.steps.find(x=>x.id===id);if(!s)m.steps.push(s={id,label,body:''});s.label=label;s.body=append?s.body+body:body||s.body}
 function onEvent(id,e){
@@ -103,4 +108,4 @@ ondragleave=e=>{if(isFile(e)&&!--depth)drop.style.display='none'};
 ondragover=e=>e.preventDefault();
 ondrop=e=>{e.preventDefault();depth=0;drop.style.display='none';addFiles(e.dataTransfer.files)};
 addEventListener('pywebviewready',async()=>{chats=await api().load();chats.forEach(c=>addProject(c.project));open_(null)});
-setInterval(()=>{const e=document.getElementById('elapsed');if(e&&run)e.textContent=Math.round((Date.now()-run.start)/1000)+' dtk'},500);
+setInterval(()=>{if(run)document.querySelectorAll('#elapsed,.timer').forEach(e=>e.textContent=Math.round((Date.now()-run.start)/1000)+' dtk')},500);

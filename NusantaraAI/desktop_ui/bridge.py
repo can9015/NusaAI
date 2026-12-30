@@ -32,6 +32,8 @@ def _call(path, body=None):
 def _message(payload):
     text = payload["message"]
     for f in payload.get("files") or []:
+        if f.get("type", "").startswith("image/"):
+            continue
         if not f["name"].lower().endswith(TEXT_EXT):
             raise ValueError(f"{f['name']}: backend belum menerima jenis file ini. Pesan tidak dikirim.")
         content = base64.b64decode(f["data"].split(",", 1)[1]).decode("utf-8-sig", "replace")
@@ -48,11 +50,15 @@ def stream(payload):
         yield {"type": "done"}
         return
     selected_skill = str(payload.get("kind") or "chat").strip().casefold()
+    if selected_skill == "chat":
+        selected_skill = "auto"  # backend memilih chat, code, atau blender
     if selected_skill not in {"chat", "code", "auto", "blender"}:
         selected_skill = "chat"
     result = _call(
         "/api/chat",
-        {"message": _message(payload), "skill": selected_skill, "history": payload.get("history", [])[-6:]},
+        {"message": _message(payload), "skill": selected_skill, "history": payload.get("history", [])[-6:],
+         "images": [{"name": f["name"], "data": f["data"]} for f in payload.get("files") or []
+                    if f.get("type", "").startswith("image/")]},
     )
     answer = next(
         (result[k] for k in ("answer", "response", "content", "text", "message")
@@ -64,6 +70,8 @@ def stream(payload):
     if result.get("skill"):
         yield {"type": "tool_end", "id": "skill", "name": "skill " + str(result["skill"])}
     yield {"type": "token", "text": answer}
+    for artifact in result.get("artifacts", []):
+        yield {"type": "artifact", **artifact}
     yield {"type": "done"}
 
 

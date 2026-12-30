@@ -1,5 +1,9 @@
 """API lengkap untuk jendela: chat + pengaturan."""
+import base64
 import re
+from pathlib import Path
+
+import webview
 
 import bridge
 
@@ -39,6 +43,12 @@ class Api(chat_api.Api):
 
     def blender_status(self):
         return plugins.blender_status()
+
+    def save_image(self, name, data_url):
+        path = self._window.create_file_dialog(webview.SAVE_DIALOG, save_filename=name)
+        if path:
+            target = path if isinstance(path, str) else path[0]
+            Path(target).write_bytes(base64.b64decode(data_url.split(",", 1)[1]))
 
     def _emit(self, run_id, event):
         if event.get("type") == "error" and "Cannot connect to Blender" in str(event.get("message")):

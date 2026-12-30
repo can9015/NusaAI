@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import ipaddress
 import secrets
 from contextlib import asynccontextmanager
@@ -12,12 +13,15 @@ import uvicorn
 
 from .config import Settings
 from .core.agent import UniversalAgentCore
+from .skills import remove_bg
 
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=8000)
     skill: Literal["auto", "chat", "code", "blender"] = "chat"
     history: list[dict[str, str]] | None = Field(default=None, max_length=50)
+
+    images: list[dict[str, str]] = Field(default_factory=list, max_length=8)
 
 
 class ReadOnlyRequest(BaseModel):
@@ -89,6 +93,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def chat(request: ChatRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
         require_token(authorization)
         try:
+            if request.images:
+                return await asyncio.to_thread(remove_bg.run, request.message, request.images)
             return await agent.chat(request.message, requested_skill=request.skill, history=request.history)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

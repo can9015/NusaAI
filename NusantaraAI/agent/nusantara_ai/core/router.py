@@ -76,6 +76,8 @@ class CoreRouter:
     @staticmethod
     def _is_code_request(prompt: str) -> bool:
         lowered = prompt.casefold()
+        if re.search(r"\b(buat|buatkan|tulis|tuliskan|perbaiki|debug)\b.*\b(python|javascript|fungsi|function|kode|script|skrip|sql|html)\b", lowered):
+            return True
         if any(cue in lowered for cue in _CODE_CUES):
             return True
         return bool(re.search(r"\.(?:py|js|ts|dart|sql|sh)\b", lowered))
