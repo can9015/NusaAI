@@ -1,0 +1,95 @@
+let chats=[],cur=null,files=[],busy=false,run=null,hist=[],pos=-1;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const api=()=>window.pywebview.api, save=()=>api().save(chats), chat=()=>chats.find(c=>c.id===cur);
+const hl=s=>esc(s).replace(/(#(?!\d+;).*|(?<!:)\/\/.*)|(&#3[49];.*?&#3[49];)|\b(def|class|return|import|from|if|else|for|while|const|let|function|async|await|try|except)\b/g,
+ (m,c,s,k)=>`<span class="${c?'c':s?'s':'k'}">${m}</span>`);
+function md(t){
+ return t.split(/^```/m).map((p,i)=>{
+  if(i%2)return `<button onclick="copy(this.nextElementSibling.innerText)">Copy</button><pre><code>${hl(p.replace(/^.*\n/,''))}</code></pre>`;
+  return p.split(/\n{2,}/).map(b=>{
+   let h=esc(b).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank">$1</a>');
+   const m=h.match(/^(#{1,4}) (.*)$/s); if(m)return `<h${m[1].length+1}>${m[2]}</h${m[1].length+1}>`;
+   if(/^\|/.test(h))return '<table>'+h.split('\n').filter(r=>!/^[|\s:-]+$/.test(r)).map(r=>'<tr>'+r.split('|').slice(1,-1).map(c=>`<td>${c}</td>`).join('')+'</tr>').join('')+'</table>';
+   if(/^([-*]|\d+\.) /.test(h))return (/^\d/.test(h)?'<ol>':'<ul>')+h.split('\n').map(l=>`<li>${l.replace(/^([-*]|\d+\.) /,'')}</li>`).join('')+(/^\d/.test(h)?'</ol>':'</ul>');
+   if(h.startsWith('&#62; '))return `<blockquote>${h.replace(/^&#62; /gm,'')}</blockquote>`;
+   return h?`<p>${h.replace(/\n/g,'<br>')}</p>`:'';
+  }).join('');
+ }).join('');
+}
+const chip=(f,i)=>`<span class="chip">${f.type.startsWith('image/')&&f.data?`<img src="${esc(f.data)}" alt="">`:'📄'} ${esc(f.name)} <span class="muted">${(f.size/1024).toFixed(0)} KB</span>${i>=0?`<button onclick="files.splice(${i},1);chips_()">×</button>`:''}</span>`;
+function aiHtml(m,i,last){
+ const live=busy&&last;
+ return `<div class="ai">${m.steps.map(s=>`<details data-k="${i}-${esc(s.id)}"><summary>${esc(s.label)}</summary>${esc(s.body)}</details>`).join('')}
+ ${md(m.text)}${m.art.map(a=>a.image?`<img src="${esc(a.image)}" style="max-width:100%">`:`<details><summary>${esc(a.title||'Artifact')}</summary>${esc(a.content)}</details>`).join('')}
+ ${live?'<div class="muted">Sedang memproses…</div>':''}
+ ${m.error?`<div class="error">${esc(m.error)} <button onclick="regen()">Try again</button></div>`:''}
+ ${live?'':`<div class="muted"><button onclick="copy(chat().messages[${i}].text)">Copy</button><button onclick="speak(${i})">Read aloud</button>${last?'<button onclick="regen()">Regenerate</button>':''}</div>`}</div>`;
+}
+function render(){
+ const c=chat(), box=document.getElementById('chat'), bottom=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+ const opened=[...msgs.querySelectorAll('details[open]')].map(d=>d.dataset.k);
+ const h=new Date().getHours(), greet=h<11?'Selamat pagi':h<15?'Selamat siang':h<18?'Selamat sore':'Selamat malam';
+ msgs.innerHTML=c?c.messages.map((m,i)=>m.role==='user'?`<div style="text-align:right">${(m.files||[]).map(f=>chip(f,-1)).join('')}</div><div class="user">${esc(m.text)}</div>`:aiHtml(m,i,i===c.messages.length-1)).join(''):`<div id="home"><span>◆</span> ${greet}</div>`;
+ msgs.querySelectorAll('details').forEach(d=>d.open=opened.includes(d.dataset.k));
+ box.style.flex=c?'1':'0 0 auto'; input.placeholder=c?'Reply…':'Ada yang bisa saya bantu?';
+ title.textContent=c?c.title:''; more.hidden=!c; go_();
+ list.innerHTML=chats.filter(x=>(!project.value||x.project===project.value)&&JSON.stringify([x.title,x.messages.map(m=>m.text)]).toLowerCase().includes(q.value.toLowerCase()))
+  .map(x=>`<div class="row"><button class="grow" onclick="open_('${x.id}')">${esc(x.title)}</button><button onclick="menu('${x.id}')">⋯</button></div>`).join('');
+ if(bottom)box.scrollTop=box.scrollHeight;
+}
+function go_(){document.getElementById('go').textContent=busy?'■':'↑'}
+function open_(id,nohist){cur=id;if(!nohist){hist=hist.slice(0,pos+1);hist.push(id);pos++}render();input.focus()}
+function go(d){if(hist[pos+d]!==undefined){pos+=d;open_(hist[pos],true)}}
+function panel(t,html){side.style.display='block';side.innerHTML=`<button onclick="side.style.display='none'">×</button><h3>${esc(t)}</h3>${html}`}
+function outline(){if(side.style.display==='block')return side.style.display='none';panel('Outline',(chat()?.messages||[]).filter(m=>m.role==='user').map(m=>`<p>${esc(m.text.slice(0,80))}</p>`).join(''))}
+function library(){panel('Your library',chats.flatMap(c=>c.messages.flatMap(m=>m.files||[])).map(f=>chip(f,-1)).join('')||'Lampirkan file di chat untuk mengisinya.')}
+async function plugins(){const r=await api().plugins();panel('Plugins',r.ok?r.items.map(p=>`<p>${esc(p.name)}: ${p.enabled?'aktif':'nonaktif'}</p>`).join(''):`<div class="error">${esc(r.error)}</div>`)}
+function addProject(n){if(n&&![...project.options].some(o=>o.value===n))project.add(new Option(n,n))}
+function ask(label,value,done){panel(label,`<input id="ans" value="${esc(value)}"> <button id="ok">Simpan</button>`);ok.onclick=()=>{side.style.display='none';done(ans.value.trim())}}
+function newProject(){ask('Nama proyek','',n=>{addProject(n);project.value=n;open_(null)})}
+function filterProject(){panel('Projects','Pilih proyek pada menu di bawah kotak input.')}
+function menu(id){const c=chats.find(x=>x.id===id);
+ panel(c.title,'<button id="rn">Rename</button><button id="ex">Export</button><button id="del">Delete</button>');
+ rn.onclick=()=>ask('Judul baru',c.title,n=>{if(n){c.title=n;save();render()}});
+ ex.onclick=()=>api().export('chat.md',c.messages.map(m=>`## ${m.role}\n\n${m.text}`).join('\n\n'));
+ del.onclick=()=>{if(del.textContent==='Delete')return del.textContent='Klik lagi untuk hapus';if(busy&&id===run?.chat)stop();chats=chats.filter(x=>x.id!==id);save();side.style.display='none';open_(cur===id?null:cur)};
+}
+const copy=t=>navigator.clipboard.writeText(t);
+const share=()=>chat()&&copy(chat().messages.map(m=>m.text).join('\n\n')).then(()=>panel('Share','Percakapan disalin ke clipboard.'));
+function speak(i){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(chat().messages[i].text);u.lang='id-ID';speechSynthesis.speak(u)}
+function voice(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return panel('Suara','Input suara tidak tersedia. Tekan Win+H untuk dikte Windows.');const r=new R();r.lang='id-ID';r.onresult=e=>input.value+=e.results[0][0].transcript;r.onerror=()=>panel('Suara','Gagal merekam. Tekan Win+H untuk dikte Windows.');r.start()}
+function chips_(){chips.innerHTML=files.map(chip).join('')}
+function addFiles(l){for(const f of l){if(f.size>20e6){panel('File terlalu besar',esc(f.name)+' melebihi 20 MB.');continue}const r=new FileReader();r.onload=()=>{files.push({name:f.name,type:f.type,size:f.size,data:r.result});chips_()};r.readAsDataURL(f)}}
+function send(){
+ const text=input.value.trim();if(busy||(!text&&!files.length))return;
+ let c=chat();if(!c){c={id:'c'+Date.now(),title:(text||files[0].name).slice(0,50),project:project.value,messages:[]};chats.unshift(c);open_(c.id)}
+ c.messages.push({role:'user',text,files});files=[];input.value='';chips_();ask_(c);
+}
+function ask_(c){
+ const u=c.messages.at(-1), history=c.messages.slice(0,-1).map(m=>({role:m.role,content:m.text}));
+ const m={role:'assistant',text:'',steps:[],art:[],error:''};c.messages.push(m);busy=true;run={id:'r'+Date.now(),chat:c.id,m};render();
+ api().send(run.id,{message:u.text,files:u.files,history,model:model.value,level:level.value,mode:mode.value.toLowerCase(),kind:kind.value.toLowerCase()});
+}
+function step(m,id,label,body,append){let s=m.steps.find(x=>x.id===id);if(!s)m.steps.push(s={id,label,body:''});s.label=label;s.body=append?s.body+body:body||s.body}
+function onEvent(id,e){
+ if(!run||run.id!==id)return;const m=run.m;
+ if(e.type==='token')m.text+=e.text;
+ else if(e.type==='thinking')step(m,'think','Thought process',e.text||'',true);
+ else if(e.type==='tool_start')step(m,e.id||e.name,`Menjalankan ${e.name}…`,e.input||'');
+ else if(e.type==='tool_end')step(m,e.id||e.name,`Used ${e.name}`,e.output||'');
+ else if(e.type==='source')step(m,'src','Searched sources',`${e.title||''} ${e.url||''}\n${e.snippet||''}\n`,true);
+ else if(e.type==='artifact')m.art.push(e);
+ else if(e.type==='error')m.error=e.message;
+ else if(e.type==='done'){busy=false;run=null;save()}
+ render();
+}
+function stop(){api().stop();busy=false;run=null;save();render()}
+function regen(){const c=chat();if(busy||!c)return;c.messages.pop();ask_(c)}
+input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}};
+onkeydown=e=>{if(e.ctrlKey&&e.key.toLowerCase()==='n'){e.preventDefault();open_(null)}};
+let depth=0;const isFile=e=>e.dataTransfer.types.includes('Files');
+ondragenter=e=>{if(isFile(e)){depth++;drop.style.display='grid'}};
+ondragleave=e=>{if(isFile(e)&&!--depth)drop.style.display='none'};
+ondragover=e=>e.preventDefault();
+ondrop=e=>{e.preventDefault();depth=0;drop.style.display='none';addFiles(e.dataTransfer.files)};
+addEventListener('pywebviewready',async()=>{chats=await api().load();chats.forEach(c=>addProject(c.project));open_(null)});

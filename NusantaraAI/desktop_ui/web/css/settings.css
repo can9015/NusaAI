@@ -1,0 +1,16 @@
+#settings{width:min(880px,94vw);height:min(620px,90vh);padding:0;border:1px solid #ddd;border-radius:16px;background:#fff;color:inherit}
+#settings[open]{display:flex}#settings::backdrop{background:#0006}
+#smenu{width:200px;flex:none;background:#f7f7f5;padding:12px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+#smenu button{text-align:left}#smenu .on{background:#e8e8e5}
+#spage{flex:1;overflow:auto;padding:20px 26px}
+.set{display:flex;justify-content:space-between;align-items:center;gap:16px;border-bottom:1px solid #e5e5e5;padding:12px 0}
+.set input[type=text],.set input:not([type]){border:1px solid #ddd;border-radius:8px;padding:4px 9px;min-width:0}
+.avatar{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#ddd}
+.sw{width:40px;height:22px;appearance:none;background:#ccc;border-radius:11px;position:relative;cursor:pointer;flex:none}
+.sw::after{content:"";position:absolute;width:18px;height:18px;top:2px;left:2px;background:#fff;border-radius:50%}
+.sw:checked{background:#0b6e6e}.sw:checked::after{left:20px}.sw:disabled{opacity:.5}
+body.wrap pre{white-space:pre-wrap}
+body.dark,body.dark main,body.dark .box,body.dark #settings{background:#222;color:#eee;border-color:#444}
+body.dark aside,body.dark #smenu,body.dark pre,body.dark .user,body.dark code,body.dark select{background:#2c2c2a;color:#eee}
+body.dark button:hover,body.dark #smenu .on{background:#3a3a37}
+body.dark textarea,body.dark input{background:transparent;color:#eee}

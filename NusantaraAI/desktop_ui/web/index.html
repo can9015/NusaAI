@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><title>NusantaraAI</title>
+<link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/settings.css"></head><body>
+<aside id="nav">
+ <div class="row"><button onclick="nav.classList.toggle('hide')" title="Tutup sidebar">☰</button><button onclick="go(-1)" title="Kembali">‹</button><button onclick="go(1)" title="Maju">›</button><span class="grow"></span>
+ <select id="kind" aria-label="Mode"><option>Chat</option><option>Code</option></select></div>
+ <button onclick="open_(null)">＋ New <span class="muted">Ctrl+N</span></button>
+ <input id="q" placeholder="Search" oninput="render()" style="border:1px solid #e5e5e5;border-radius:8px;padding:4px 9px">
+ <div class="row"><button class="grow" onclick="filterProject()">Projects</button><button onclick="newProject()" title="Proyek baru">＋</button></div>
+ <button onclick="library()">Your library</button>
+ <button onclick="panel('Explore','Belum ada konten untuk dijelajahi.')">Explore <span class="muted">Beta</span></button>
+ <button onclick="plugins()">Plugins</button>
+ <details open id="recents"><summary>Recents</summary><div id="list"></div></details>
+ <button onclick="q.value='';project.value='';render()">View all</button>
+ <div class="muted" id="foot">● Server lokal</div>
+</aside>
+<main>
+ <header><button onclick="nav.classList.toggle('hide')" title="Sidebar">☰</button><b id="title"></b><button id="more" onclick="menu(cur)">⋯</button><span style="flex:1"></span>
+ <button onclick="share()">Share</button><button onclick="outline()">Outline</button></header>
+ <div id="chat"><div class="col" id="msgs"></div></div>
+ <div id="composer" class="col">
+  <div class="box"><div id="chips"></div><textarea id="input" rows="1"></textarea>
+   <div class="row"><button onclick="file.click()" title="Lampirkan file">＋</button><span class="grow"></span><button onclick="voice()" title="Input suara">🎤</button><button id="go" onclick="busy?stop():send()">↑</button></div></div>
+  <div class="row muted"><select id="project" onchange="render()" aria-label="Project"><option value="">Project</option></select><span class="grow">AI dapat membuat kesalahan.</span>
+   <select id="model" aria-label="Model"><option value="">Model default</option></select><select id="level" aria-label="Reasoning"><option>Low</option><option selected>Medium</option><option>High</option></select><select id="mode" aria-label="Mode kerja"><option>Auto</option><option>Manual</option></select></div>
+  <input type="file" id="file" multiple hidden onchange="addFiles(this.files);this.value=''">
+ </div>
+</main>
+<div id="side"></div>
+<div id="drop">Lepaskan file di sini</div>
+<script src="js/chat.js"></script>
+<script src="js/settings/dialog.js"></script>
+<script src="js/settings/menu.js"></script>
+<script src="js/settings/pages/account.js"></script>
+<script src="js/settings/pages/plugins.js"></script>
+<script src="js/settings/pages/general.js"></script></body></html>
