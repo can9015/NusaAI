@@ -52,7 +52,7 @@ def stream(payload):
         selected_skill = "chat"
     result = _call(
         "/api/chat",
-        {"message": _message(payload), "skill": selected_skill},
+        {"message": _message(payload), "skill": selected_skill, "history": payload.get("history", [])[-6:]},
     )
     answer = next(
         (result[k] for k in ("answer", "response", "content", "text", "message")

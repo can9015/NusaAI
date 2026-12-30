@@ -17,6 +17,7 @@ from .core.agent import UniversalAgentCore
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=8000)
     skill: Literal["auto", "chat", "code", "blender"] = "chat"
+    history: list[dict[str, str]] | None = Field(default=None, max_length=50)
 
 
 class ReadOnlyRequest(BaseModel):
@@ -88,7 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def chat(request: ChatRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
         require_token(authorization)
         try:
-            return await agent.chat(request.message, requested_skill=request.skill)
+            return await agent.chat(request.message, requested_skill=request.skill, history=request.history)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except Exception as exc:

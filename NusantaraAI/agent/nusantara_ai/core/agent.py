@@ -75,7 +75,8 @@ class UniversalAgentCore:
         except Exception as exc:
             self.conversation_warning = f"{type(exc).__name__}: {exc}"
 
-    async def chat(self, prompt: str, *, requested_skill: str = "chat") -> dict[str, Any]:
+    async def chat(self, prompt: str, *, requested_skill: str = "chat",
+                   history: list[dict[str, str]] | None = None) -> dict[str, Any]:
         text = str(prompt or "").strip()
         if not text:
             return {"kind": "error", "answer": "Instruksi kosong."}
@@ -83,7 +84,16 @@ class UniversalAgentCore:
             raise RuntimeError("Universal Agent belum terhubung ke model. Panggil connect() terlebih dahulu.")
 
         route = self.router.route(text, requested_skill)
-        history = self._conversation_history(text) if route.skill_id != "blender" else []
+        if route.skill_id == "blender":
+            history = []
+        elif history is None:  # klien lama: pakai riwayat tersimpan
+            history = self._conversation_history(text)
+        else:  # riwayat milik chat ini saja
+            history = [
+                {"role": h["role"], "content": h["content"][:2000]}
+                for h in history[-6:]
+                if h.get("role") in ("user", "assistant") and h.get("content")
+            ]
         response = await self.skills.respond(
             route.skill_id,
             self.model,
