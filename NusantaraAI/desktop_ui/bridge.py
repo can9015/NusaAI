@@ -81,10 +81,13 @@ def stream(payload):
     if selected_skill not in {"chat", "code", "auto", "blender"}:
         selected_skill = "chat"
     message, images, files = _attachments(payload)
+    sources, searched = [], False
+    if payload.get("web") and not images and not files:
+        sources, searched = yield from _research(message, selected_skill)
     result = _call(
         "/api/chat",
         {"message": message, "skill": selected_skill, "history": payload.get("history", [])[-6:],
-         "images": images, "files": files},
+         "images": images, "files": files, "memory": payload.get("memory") or [], "sources": sources},
     )
     answer = next(
         (result[k] for k in ("answer", "response", "content", "text", "message")
@@ -96,9 +99,27 @@ def stream(payload):
     if result.get("skill"):
         yield {"type": "tool_end", "id": "skill", "name": "skill " + str(result["skill"])}
     yield {"type": "token", "text": answer}
+    if searched:
+        yield {"type": "sources", "items": sources}
+    if result.get("memory_used"):
+        yield {"type": "memory", "titles": result["memory_used"]}
     for artifact in result.get("artifacts", []):
         yield {"type": "artifact", **artifact}
     yield {"type": "done"}
+
+
+def _research(message, skill):
+    """Memberi tahu tampilan sumber mana yang sedang ditelusuri. Gagal mencari tidak menggagalkan jawaban."""
+    sources, searched = [], False
+    body = {"message": message[:LIMIT], "skill": skill}
+    try:
+        for provider in _call("/api/research/plan", body)["providers"]:
+            searched = True
+            yield {"type": "searching", **provider}
+            sources += _call("/api/research", {**body, "provider": provider["id"]})["sources"]
+    except (RuntimeError, KeyError):
+        pass
+    return sources[:5], searched
 
 
 def plugins():

@@ -7,6 +7,7 @@ import webview
 
 import bridge
 from features.files import FilesApi
+from features.memory import build_archive
 from features.remove_bg import RemoveBgApi
 from features.thinking import status_text
 
@@ -76,4 +77,8 @@ class Api(FilesApi, RemoveBgApi, chat_api.Api):
             self._emit(run_id, {"type": "done"})
             return
         status(status_text(payload, blender))
+        settings = store.load()
+        payload = {**payload, "web": bool(settings["web"]), "memory": []}
+        if settings["memory"] and settings["history"] and not blender:
+            payload["memory"] = build_archive(self.load(), payload.get("history") or [])
         super()._run(run_id, payload, stop)

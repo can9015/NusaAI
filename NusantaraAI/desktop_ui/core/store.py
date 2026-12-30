@@ -7,7 +7,7 @@ from pathlib import Path
 DIR = Path(os.getenv("APPDATA", str(Path.home()))) / "NusantaraAI"
 FILE = DIR / "settings.json"
 DEFAULT = {"name": "", "photo": "", "theme": "light", "font": 15, "wrap": False, "sound": False,
-           "history": True, "break_minutes": 0, "plugins": {"blender": False, "code": True}}
+           "history": True, "web": True, "memory": True, "break_minutes": 0, "plugins": {"blender": False, "code": True}}
 
 
 def load():

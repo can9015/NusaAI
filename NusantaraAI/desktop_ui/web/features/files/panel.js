@@ -30,7 +30,7 @@ const docPanel=(()=>{
   if(web)return frame.srcdoc=art.document; // sandbox kosong: skrip tidak dijalankan
   if(art.image)paper.innerHTML=picture(art.image);
   else if(f==='svg')paper.innerHTML=picture(svgUrl(art.document));
-  else if(f==='zip')paper.innerHTML=art.document.split(/^=== FILE: (.+?) ===[ \t]*$/m).slice(1).reduce((h,x,i)=>h+(i%2?`<pre>${esc(x.trim())}</pre>`:`<b>📄 ${esc(x)}</b>`),'')||`<pre>${esc(art.document)}</pre>`;
+  else if(f==='zip')paper.innerHTML=art.document.split(/^=== FILE: (.+?) ===[ \t]*$/m).slice(1).reduce((h,x,i)=>h+(i%2?`<pre>${esc(x.trim())}</pre>`:`<b>${icons.file(x)} ${esc(x)}</b>`),'')||`<pre>${esc(art.document)}</pre>`;
   else if(art.source||DOCS.includes(f)||f==='pptx'||f==='md')paper.innerHTML=view(art.document);
   else paper.innerHTML=`<pre>${hl(art.document)}</pre>`;
  }
@@ -48,9 +48,9 @@ const docPanel=(()=>{
  }
  function open(a){
   art=a;toggle(true);say('');
-  $('h3').textContent=a.title||'Hasil';editor.value=a.document||'';
+  $('h3').innerHTML=icons.file('x.'+(a.image?'png':a.format||'docx'))+' '+esc(a.title||'Hasil');editor.value=a.document||'';
   $('.tabs').hidden=!!a.image;
-  $('.actions').innerHTML=downloads(a).map((f,i)=>`<button data-f="${esc(f)}" class="${f===a.format||a.image||!i&&a.format==='svg'?'primary':''}">⬇ ${esc(label(f))}</button>`).join('');
+  $('.actions').innerHTML=downloads(a).map((f,i)=>`<button data-f="${esc(f)}" class="${f===a.format||a.image||!i&&a.format==='svg'?'primary':''}">${icons.file('x.'+f)} ⬇ ${esc(label(f))}</button>`).join('');
   tab(false);
  }
  root.addEventListener('click',async e=>{
@@ -79,7 +79,7 @@ const docPanel=(()=>{
  const baseOpen=open_;
  open_=(id,nohist)=>{if(id!==cur)toggle(false);baseOpen(id,nohist)};
 
- const card=(i,n)=>{const a=chat().messages[i].art[n];return `<button class="doc-card" onclick="docPanel.open(chat().messages[${i}].art[${n}])">📄 <b>${esc(a.title||'Dokumen')}</b><span class="muted">${a.source?'Lihat isi file':'Preview &amp; unduh · '+esc(label(a.format||'docx'))}</span></button>`};
+ const card=(i,n)=>{const a=chat().messages[i].art[n];return `<button class="doc-card" onclick="docPanel.open(chat().messages[${i}].art[${n}])">${icons.file('x.'+(a.format||'docx'))} <b>${esc(a.title||'Dokumen')}</b><span class="muted">${a.source?'Lihat isi file':'Preview &amp; unduh · '+esc(label(a.format||'docx'))}</span></button>`};
 
  // Blok kode yang cukup panjang di jawaban juga dijadikan file yang bisa dipreview dan diunduh.
  const EXT={python:'py',py:'py',javascript:'js',js:'js',typescript:'ts',html:'html',css:'css',json:'json',sql:'sql',powershell:'ps1',ps1:'ps1',bat:'bat',bash:'sh',sh:'sh',xml:'xml',yaml:'yml',csv:'csv',svg:'svg',markdown:'md'};

@@ -20,14 +20,14 @@ function md(t){
  }).join('');
 }
 const isImg=f=>f.type.startsWith('image/')&&f.data;
-const chip=(f,i)=>isImg(f)?`<span class="thumb"><img src="${esc(f.data)}" alt="${esc(f.name)}" title="${esc(f.name)}">${i>=0?`<button title="Hapus" onclick="files.splice(${i},1);chips_()">×</button>`:''}</span>`:`<span class="chip">${f.type.startsWith('image/')&&f.data?`<img src="${esc(f.data)}" alt="">`:'📄'} ${esc(f.name)} <span class="muted">${(f.size/1024).toFixed(0)} KB</span>${i>=0?`<button onclick="files.splice(${i},1);chips_()">×</button>`:''}</span>`;
+const chip=(f,i)=>isImg(f)?`<span class="thumb"><img src="${esc(f.data)}" alt="${esc(f.name)}" title="${esc(f.name)}">${i>=0?`<button title="Hapus" onclick="files.splice(${i},1);chips_()">×</button>`:''}</span>`:`<span class="chip">${f.type.startsWith('image/')&&f.data?`<img src="${esc(f.data)}" alt="">`:icons.file(f.name)} ${esc(f.name)} <span class="muted">${(f.size/1024).toFixed(0)} KB</span>${i>=0?`<button onclick="files.splice(${i},1);chips_()">×</button>`:''}</span>`;
 const saveImg=(i,n)=>{const a=chat().messages[i].art[n];api().save_image(a.title,a.image)};
 function preview(i){const pics=(chat().messages[i-1]?.sent||[]).filter(isImg);return pics.map(f=>`<div class="proc"><img src="${esc(f.data)}" alt=""><span class="timer"></span></div>`).join('')}
 function aiHtml(m,i,last){
  const live=busy&&last;
  return `<div class="ai">${m.steps.map(s=>`<details data-k="${i}-${esc(s.id)}"><summary>${esc(s.label)}</summary>${esc(s.body)}</details>`).join('')}
- ${md(m.text)}${m.art.map((a,n)=>a.document!==undefined?docPanel.card(i,n):a.image?`<figure class="result"><img src="${esc(a.image)}" alt="${esc(a.title)}" onclick="docPanel.open(chat().messages[${i}].art[${n}])" title="Buka preview"><button onclick="saveImg(${i},${n})">⬇ Simpan PNG</button></figure>`:`<details><summary>${esc(a.title||'Artifact')}</summary>${esc(a.content)}</details>`).join('')}
- ${live?preview(i):''}${live?`<div class="muted thinking"><span class="wave"><i></i><i></i><i></i><i></i></span>${esc((m.status||'Berpikir').replace(/…$/,''))} <span id="elapsed"></span></div>`:''}
+ ${md(m.text)}${live?'':researchUI.done(m)}${m.art.map((a,n)=>a.document!==undefined?docPanel.card(i,n):a.image?`<figure class="result"><img src="${esc(a.image)}" alt="${esc(a.title)}" onclick="docPanel.open(chat().messages[${i}].art[${n}])" title="Buka preview"><button onclick="saveImg(${i},${n})">⬇ Simpan PNG</button></figure>`:`<details><summary>${esc(a.title||'Artifact')}</summary>${esc(a.content)}</details>`).join('')}
+ ${live?preview(i):''}${live?`<div class="muted thinking"><span class="wave"><i></i><i></i><i></i><i></i></span>${esc((m.status||'Berpikir').replace(/…$/,''))} <span id="elapsed"></span></div>`:''}${live&&m.searching?`<div class="searching">${researchUI.live(m)}</div>`:''}
  ${m.error?`<div class="error">${esc(m.error)} <button onclick="regen()">Try again</button></div>`:''}
  ${live?'':`<div class="muted"><button title="Salin balasan" onclick="copyMsg(this,${i})">⧉ Salin</button><button title="Bacakan" onclick="speak(this,${i})">${speaking===cur+':'+i?'■ Berhenti':'🔊 Bacakan'}</button>${last?'<button title="Buat ulang jawaban" onclick="regen()">↻ Ulangi</button>':''}</div>`}</div>`;
 }
@@ -89,6 +89,7 @@ function onEvent(id,e){
  if(!run||run.id!==id)return;const m=run.m;
  if(e.type==='token')m.text+=e.text;
  else if(e.type==='status')m.status=e.text;
+ else if(['searching','sources','memory'].includes(e.type))researchUI.onEvent(m,e);
  else if(e.type==='thinking')step(m,'think','Thought process',e.text||'',true);
  else if(e.type==='tool_start')step(m,e.id||e.name,`Menjalankan ${e.name}…`,e.input||'');
  else if(e.type==='tool_end')step(m,e.id||e.name,`Used ${e.name}`,e.output||'');

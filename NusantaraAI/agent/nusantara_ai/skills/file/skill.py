@@ -68,7 +68,7 @@ class _Reader:
         self.vision_model = os.getenv("NUSA_VISION_MODEL", "").strip() or None
         self.system = _INSTRUCTIONS.read_text(encoding="utf-8").strip()
 
-    async def ask(self, content: str, image: str = "", history=()) -> str:
+    async def ask(self, content: str, image: str = "", history=(), use_context: bool = True) -> str:
         message: dict[str, Any] = {"role": "user", "content": content}
         if image:
             message["images"] = [image]
@@ -77,6 +77,7 @@ class _Reader:
             model=self.vision_model if image else None,
             num_predict=4096,
             temperature=0.0,
+            use_context=use_context,
         )
         if (getattr(self.model, "last_metadata", None) or {}).get("done_reason") == "length":
             answer += "\n\n[terpotong: isi terlalu panjang]"
@@ -87,13 +88,13 @@ class _Reader:
             "Tugas: ketik ulang SELURUH tulisan pada gambar ini (termasuk tulisan tangan).\n"
             "Balas HANYA isi dokumennya dalam markdown: '#' untuk judul, '- ' untuk butir, "
             "tabel dengan '|'. Tanpa pengantar.\n"
-            f"Instruksi pengguna: {prompt}", part.image))
+            f"Instruksi pengguna: {prompt}", part.image, use_context=False))
         if not draft or os.getenv("NUSA_OCR_VERIFY", "1") == "0":
             return draft
         checked = _clean(await self.ask(
             "Periksa draf berikut terhadap gambar, kata demi kata dan angka demi angka. Perbaiki hanya "
             "salah baca dan salah ketik, tetap patuhi instruksi pengguna. Balas HANYA dokumen lengkapnya.\n"
-            f"Instruksi pengguna: {prompt}\n\nDRAF:\n{draft}", part.image))
+            f"Instruksi pengguna: {prompt}\n\nDRAF:\n{draft}", part.image, use_context=False))
         # hasil periksa ulang yang jauh berbeda panjangnya kemungkinan bukan dokumen utuh
         return checked if 0.75 <= len(checked) / len(draft) <= 1.35 else draft
 
@@ -102,7 +103,7 @@ class _Reader:
         for chunk in _chunks(text):
             results.append(_clean(await self.ask(
                 "Kerjakan instruksi pengguna pada potongan dokumen di bawah. Balas HANYA hasil dokumennya "
-                f"dalam markdown.\nInstruksi pengguna: {prompt}\n\nDOKUMEN:\n{chunk}")))
+                f"dalam markdown.\nInstruksi pengguna: {prompt}\n\nDOKUMEN:\n{chunk}", use_context=False)))
         return "\n\n".join(results)
 
 

@@ -12,8 +12,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 import uvicorn
 
+from . import websearch
 from .config import Settings
 from .core.agent import UniversalAgentCore
+from .core.context import extra_context
+from .recall import recall
 from .skills import file as file_skill
 from .skills import remove_bg
 
@@ -25,6 +28,14 @@ class ChatRequest(BaseModel):
 
     images: list[dict[str, str]] = Field(default_factory=list, max_length=8)
     files: list[dict[str, str]] = Field(default_factory=list, max_length=8)
+    memory: list[dict[str, Any]] = Field(default_factory=list, max_length=200)
+    sources: list[dict[str, str]] = Field(default_factory=list, max_length=8)
+
+
+class ResearchRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=8000)
+    skill: str = "chat"
+    provider: str = ""
 
 
 class ExportRequest(BaseModel):
@@ -100,23 +111,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/chat")
     async def chat(request: ChatRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
         require_token(authorization)
+        remembered, titles = recall(request.message, request.memory)
+        context = "\n\n".join(filter(None, (remembered, websearch.as_context(request.sources))))
+        token_ = extra_context.set(context)
         try:
-            if request.images and not request.files and file_skill.is_background_request(request.message):
-                return await asyncio.to_thread(remove_bg.run, request.message, request.images)
-            if request.images or request.files:
-                return await file_skill.run(agent.model, request.message, request.images + request.files,
-                                            history=request.history)
-            # pesan berisi lampiran kode tetap dikerjakan skill Code/Chat seperti semula
-            if request.skill != "blender" and "\n--- File: " not in request.message:
-                fmt = file_skill.detect_create(request.message)
-                # di mode Code, permintaan file sumber tetap dikerjakan skill Code
-                if fmt and (request.skill != "code" or fmt in ("docx", "pdf", "xlsx", "pptx", "svg", "zip")):
-                    return await file_skill.create(agent.model, request.message, fmt, history=request.history)
-            return await agent.chat(request.message, requested_skill=request.skill, history=request.history)
+            result = await answer(request)
+            if titles and result.get("skill") not in ("remove_bg", "blender"):
+                result["memory_used"] = titles
+            return result
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}") from exc
+        finally:
+            extra_context.reset(token_)
+
+    async def answer(request: ChatRequest) -> dict[str, Any]:
+        if request.images and not request.files and file_skill.is_background_request(request.message):
+            return await asyncio.to_thread(remove_bg.run, request.message, request.images)
+        if request.images or request.files:
+            return await file_skill.run(agent.model, request.message, request.images + request.files,
+                                        history=request.history)
+        # pesan berisi lampiran kode tetap dikerjakan skill Code/Chat seperti semula
+        if request.skill != "blender" and "\n--- File: " not in request.message:
+            fmt = file_skill.detect_create(request.message)
+            # di mode Code, permintaan file sumber tetap dikerjakan skill Code
+            if fmt and (request.skill != "code" or fmt in ("docx", "pdf", "xlsx", "pptx", "svg", "zip")):
+                return await file_skill.create(agent.model, request.message, fmt, history=request.history)
+        return await agent.chat(request.message, requested_skill=request.skill, history=request.history)
+
+    @app.post("/api/research/plan")
+    async def research_plan(request: ResearchRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        require_token(authorization)
+        return {"providers": [{"id": p, "label": websearch.LABELS[p]}
+                              for p in websearch.plan(request.message, skill=request.skill)]}
+
+    @app.post("/api/research")
+    async def research(request: ResearchRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        require_token(authorization)
+        return {"sources": await websearch.search(request.provider, request.message)}
 
     @app.post("/api/export")
     async def export(request: ExportRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:

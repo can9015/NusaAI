@@ -24,3 +24,6 @@ Berkas tampilan harus berada di bawah `web/` karena jendela hanya memuat berkas 
 - `files`: preview dokumen di sisi kanan (dokumen, gambar, kode, ZIP, slide: preview, edit, salin, unduh).
   Memakai skill backend `agent/nusantara_ai/skills/file`.
 - `thinking` (Python saja): teks indikator sesuai konteks permintaan.
+- `memory` (Python saja): arsip riwayat lokal untuk ingatan lintas chat (`agent/nusantara_ai/recall.py`).
+- `research` (tampilan saja): sumber yang ditelusuri (`agent/nusantara_ai/websearch.py`).
+- `icons` (tampilan saja): ikon SVG jenis file dan sumber.

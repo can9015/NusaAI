@@ -5,6 +5,8 @@ from typing import Any
 
 import httpx
 
+from .context import with_context
+
 
 class ModelConnectionError(RuntimeError):
     """Raised when the configured local model is unavailable."""
@@ -92,6 +94,7 @@ class OllamaChatModel:
         model: str | None = None,
         num_predict: int | None = None,
         temperature: float = 0.2,
+        use_context: bool = True,
     ) -> str:
         if not self.connected or self._client is None:
             raise RuntimeError("Model belum terhubung. Panggil connect() terlebih dahulu.")
@@ -99,7 +102,7 @@ class OllamaChatModel:
             self.base_url + "/api/chat",
             json={
                 "model": model or self.model_name,
-                "messages": messages,
+                "messages": with_context(messages) if use_context else messages,
                 "stream": False,
                 "think": False,
                 "options": {
