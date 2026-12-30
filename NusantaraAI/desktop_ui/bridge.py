@@ -2,6 +2,7 @@
 import base64
 import json
 import os
+import re
 import urllib.error
 import urllib.request
 
@@ -29,13 +30,38 @@ def _call(path, body=None):
         raise RuntimeError(f"Server tidak terjangkau di {URL}: {e.reason}") from e
 
 
+# file kode tetap ditempel ke pesan (dikerjakan skill Code/Chat); lainnya dibaca skill `file`
+CODE_EXT = (".py", ".js", ".json", ".html", ".css", ".toml")
+DOC_REQUEST = re.compile(r"\b(word|docx|pdf|excel|exel|xlsx|dokumen|documen)\b", re.IGNORECASE)
+
+
+def _is_image(f):
+    return f.get("type", "").startswith("image/") and not f["name"].lower().endswith(".svg")
+
+
+def _attachments(payload):
+    """(pesan, images, files) untuk /api/chat."""
+    attached = payload.get("files") or []
+    images = [{"name": f["name"], "data": f["data"]} for f in attached if _is_image(f)]
+    others = [f for f in attached if not _is_image(f)]
+    text = str(payload.get("message", "")).strip()
+    needs_skill = bool(images and others) or any(
+        f.get("doc") or not f["name"].lower().endswith(CODE_EXT) for f in others
+    ) or bool(others and DOC_REQUEST.search(text))
+    if not needs_skill and not (images and not text):
+        return _message(payload), images, []
+    if len(text) > LIMIT:
+        raise ValueError(f"Pesan {len(text)} karakter; batas backend {LIMIT}.")
+    return (text or "Baca lampiran ini dan jelaskan isinya.",
+            images, [{"name": f["name"], "data": f["data"], **({"doc": "1"} if f.get("doc") else {})}
+                     for f in others])
+
+
 def _message(payload):
     text = payload["message"]
     for f in payload.get("files") or []:
-        if f.get("type", "").startswith("image/"):
+        if _is_image(f):
             continue
-        if not f["name"].lower().endswith(TEXT_EXT):
-            raise ValueError(f"{f['name']}: backend belum menerima jenis file ini. Pesan tidak dikirim.")
         content = base64.b64decode(f["data"].split(",", 1)[1]).decode("utf-8-sig", "replace")
         text += f"\n\n--- File: {f['name']} ---\n{content}"
     text = text.strip()
@@ -54,11 +80,11 @@ def stream(payload):
         selected_skill = "auto"  # backend memilih chat, code, atau blender
     if selected_skill not in {"chat", "code", "auto", "blender"}:
         selected_skill = "chat"
+    message, images, files = _attachments(payload)
     result = _call(
         "/api/chat",
-        {"message": _message(payload), "skill": selected_skill, "history": payload.get("history", [])[-6:],
-         "images": [{"name": f["name"], "data": f["data"]} for f in payload.get("files") or []
-                    if f.get("type", "").startswith("image/")]},
+        {"message": message, "skill": selected_skill, "history": payload.get("history", [])[-6:],
+         "images": images, "files": files},
     )
     answer = next(
         (result[k] for k in ("answer", "response", "content", "text", "message")

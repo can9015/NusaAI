@@ -6,7 +6,9 @@ from pathlib import Path
 import webview
 
 import bridge
+from features.files import FilesApi
 from features.remove_bg import RemoveBgApi
+from features.thinking import status_text
 
 from . import chat_api, plugins, store
 
@@ -20,7 +22,7 @@ def needs_blender(payload):
                 and re.search(r"\b(mcp|live|scene|cube|object|objek|collection|mesh)\b", text))
 
 
-class Api(RemoveBgApi, chat_api.Api):
+class Api(FilesApi, RemoveBgApi, chat_api.Api):
     def __init__(self, server):
         super().__init__()
         self._server = server
@@ -73,5 +75,5 @@ class Api(RemoveBgApi, chat_api.Api):
             self._emit(run_id, {"type": "error", "message": error})
             self._emit(run_id, {"type": "done"})
             return
-        status({"blender": "Membaca scene Blender…", "code": "Menulis kode…"}.get("blender" if blender else kind, "Menyusun jawaban…"))
+        status(status_text(payload, blender))
         super()._run(run_id, payload, stop)

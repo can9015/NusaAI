@@ -74,20 +74,38 @@ class OllamaChatModel:
             "base_url": self.base_url,
         }
 
-    async def chat(self, messages: list[dict[str, str]]) -> str:
+    async def capabilities(self, model: str | None = None) -> list[str]:
+        """Kemampuan model menurut Ollama; daftar kosong bila tidak dilaporkan."""
+        if self._client is None:
+            return []
+        try:
+            response = await self._client.post(self.base_url + "/api/show", json={"model": model or self.model_name})
+            response.raise_for_status()
+            return list(response.json().get("capabilities") or [])
+        except (httpx.HTTPError, ValueError):
+            return []
+
+    async def chat(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        model: str | None = None,
+        num_predict: int | None = None,
+        temperature: float = 0.2,
+    ) -> str:
         if not self.connected or self._client is None:
             raise RuntimeError("Model belum terhubung. Panggil connect() terlebih dahulu.")
         response = await self._client.post(
             self.base_url + "/api/chat",
             json={
-                "model": self.model_name,
+                "model": model or self.model_name,
                 "messages": messages,
                 "stream": False,
                 "think": False,
                 "options": {
-                    "temperature": 0.2,
+                    "temperature": temperature,
                     "num_ctx": self.num_ctx,
-                    "num_predict": self.num_predict,
+                    "num_predict": num_predict or self.num_predict,
                 },
                 "keep_alive": "10m",
             },

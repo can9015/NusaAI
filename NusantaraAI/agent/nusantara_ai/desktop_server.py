@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import ipaddress
 import secrets
 from contextlib import asynccontextmanager
@@ -13,6 +14,7 @@ import uvicorn
 
 from .config import Settings
 from .core.agent import UniversalAgentCore
+from .skills import file as file_skill
 from .skills import remove_bg
 
 
@@ -22,6 +24,12 @@ class ChatRequest(BaseModel):
     history: list[dict[str, str]] | None = Field(default=None, max_length=50)
 
     images: list[dict[str, str]] = Field(default_factory=list, max_length=8)
+    files: list[dict[str, str]] = Field(default_factory=list, max_length=8)
+
+
+class ExportRequest(BaseModel):
+    content: str = Field(min_length=1, max_length=500_000)
+    format: str = Field(pattern=r"^[a-z0-9]{1,8}$")
 
 
 class ReadOnlyRequest(BaseModel):
@@ -93,13 +101,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def chat(request: ChatRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
         require_token(authorization)
         try:
-            if request.images:
+            if request.images and not request.files and file_skill.is_background_request(request.message):
                 return await asyncio.to_thread(remove_bg.run, request.message, request.images)
+            if request.images or request.files:
+                return await file_skill.run(agent.model, request.message, request.images + request.files,
+                                            history=request.history)
+            # pesan berisi lampiran kode tetap dikerjakan skill Code/Chat seperti semula
+            if request.skill != "blender" and "\n--- File: " not in request.message:
+                fmt = file_skill.detect_create(request.message)
+                # di mode Code, permintaan file sumber tetap dikerjakan skill Code
+                if fmt and (request.skill != "code" or fmt in ("docx", "pdf", "xlsx", "pptx", "svg", "zip")):
+                    return await file_skill.create(agent.model, request.message, fmt, history=request.history)
             return await agent.chat(request.message, requested_skill=request.skill, history=request.history)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}") from exc
+
+    @app.post("/api/export")
+    async def export(request: ExportRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        require_token(authorization)
+        try:
+            data = await asyncio.to_thread(file_skill.export, request.content, request.format)
+        except ImportError as exc:
+            raise HTTPException(status_code=500, detail=f"Pustaka belum terpasang: {exc.name}") from exc
+        return {"data": base64.b64encode(data).decode()}
 
     @app.post("/api/read-only")
     async def set_read_only(

@@ -21,3 +21,6 @@ Berkas tampilan harus berada di bawah `web/` karena jendela hanya memuat berkas 
 - `remove_bg`: panel Remove BG (hapus latar, crop, ganti warna latar, unduh).
   Memakai skill backend `agent/nusantara_ai/skills/remove_bg`.
 - `clipboard` (tampilan saja): Ctrl+V gambar ke chat atau Remove BG, dan salin hasil.
+- `files`: preview dokumen di sisi kanan (dokumen, gambar, kode, ZIP, slide: preview, edit, salin, unduh).
+  Memakai skill backend `agent/nusantara_ai/skills/file`.
+- `thinking` (Python saja): teks indikator sesuai konteks permintaan.

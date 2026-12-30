@@ -26,7 +26,7 @@ function preview(i){const pics=(chat().messages[i-1]?.sent||[]).filter(isImg);re
 function aiHtml(m,i,last){
  const live=busy&&last;
  return `<div class="ai">${m.steps.map(s=>`<details data-k="${i}-${esc(s.id)}"><summary>${esc(s.label)}</summary>${esc(s.body)}</details>`).join('')}
- ${md(m.text)}${m.art.map((a,n)=>a.image?`<figure class="result"><img src="${esc(a.image)}" alt="${esc(a.title)}"><button onclick="saveImg(${i},${n})">⬇ Simpan PNG</button></figure>`:`<details><summary>${esc(a.title||'Artifact')}</summary>${esc(a.content)}</details>`).join('')}
+ ${md(m.text)}${m.art.map((a,n)=>a.document!==undefined?docPanel.card(i,n):a.image?`<figure class="result"><img src="${esc(a.image)}" alt="${esc(a.title)}" onclick="docPanel.open(chat().messages[${i}].art[${n}])" title="Buka preview"><button onclick="saveImg(${i},${n})">⬇ Simpan PNG</button></figure>`:`<details><summary>${esc(a.title||'Artifact')}</summary>${esc(a.content)}</details>`).join('')}
  ${live?preview(i):''}${live?`<div class="muted thinking"><span class="wave"><i></i><i></i><i></i><i></i></span>${esc((m.status||'Berpikir').replace(/…$/,''))} <span id="elapsed"></span></div>`:''}
  ${m.error?`<div class="error">${esc(m.error)} <button onclick="regen()">Try again</button></div>`:''}
  ${live?'':`<div class="muted"><button title="Salin balasan" onclick="copyMsg(this,${i})">⧉ Salin</button><button title="Bacakan" onclick="speak(this,${i})">${speaking===cur+':'+i?'■ Berhenti':'🔊 Bacakan'}</button>${last?'<button title="Buat ulang jawaban" onclick="regen()">↻ Ulangi</button>':''}</div>`}</div>`;
@@ -80,7 +80,7 @@ function send(){
 function ask_(c){
  const u=c.messages.at(-1), history=c.messages.slice(0,-1).map(m=>({role:m.role,content:m.text}));
  // perintah lanjutan soal latar memakai gambar terakhir
- u.sent=u.files?.length?u.files:/background|bagro|latar|\bbg\b/i.test(u.text)?[...c.messages].reverse().find(x=>x.files?.some(isImg))?.files.filter(isImg)||[]:[];
+ u.sent=u.files?.length?u.files:/background|bagro|latar|\bbg\b/i.test(u.text)?[...c.messages].reverse().find(x=>x.files?.some(isImg))?.files.filter(isImg)||docPanel.followUp(c.messages.slice(0,-1),u.text)||[]:docPanel.followUp(c.messages.slice(0,-1),u.text)||[];
  const m={role:'assistant',text:'',steps:[],art:[],error:''};c.messages.push(m);busy=true;run={id:'r'+Date.now(),chat:c.id,m,start:Date.now()};render();
  api().send(run.id,{message:u.text,files:u.sent,history,model:model.value,level:level.value,mode:mode.value.toLowerCase(),kind:kind.value.toLowerCase()});
 }
@@ -93,9 +93,9 @@ function onEvent(id,e){
  else if(e.type==='tool_start')step(m,e.id||e.name,`Menjalankan ${e.name}…`,e.input||'');
  else if(e.type==='tool_end')step(m,e.id||e.name,`Used ${e.name}`,e.output||'');
  else if(e.type==='source')step(m,'src','Searched sources',`${e.title||''} ${e.url||''}\n${e.snippet||''}\n`,true);
- else if(e.type==='artifact')m.art.push(e);
+ else if(e.type==='artifact'){m.art.push(e);if((e.document!==undefined&&!e.source||e.image)&&run.chat===cur)docPanel.open(e)}
  else if(e.type==='error')m.error=e.message;
- else if(e.type==='done'){busy=false;run=null;save()}
+ else if(e.type==='done'){if(!m.art.length){m.art.push(...docPanel.codeFiles(m.text));if(m.art.length&&run.chat===cur)docPanel.open(m.art[0])}busy=false;run=null;save()}
  render();
 }
 function stop(){api().stop();busy=false;run=null;save();render()}
