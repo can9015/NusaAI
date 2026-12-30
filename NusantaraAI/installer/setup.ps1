@@ -1,4 +1,5 @@
 # Layar pengecekan dan pemasangan komponen OnoAI. Aman dijalankan ulang.
+param([switch]$Auto)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [Windows.Forms.Application]::EnableVisualStyles()
@@ -86,35 +87,47 @@ $steps = @(
 )
 foreach ($s in $steps) { $item = $list.Items.Add($s.Name); [void]$item.SubItems.Add('Menunggu') }
 
-$script:ok = $false; $script:busy = $true
+$script:ok = $false; $script:busy = $true; $script:state = 'check'; $script:have = @{}
 $form.Add_FormClosing({ if ($script:busy) { $_.Cancel = $true } })
-$form.Add_Shown({
-    $i = 0; $failed = 0
-    foreach ($s in $steps) {
-        $item = $list.Items[$i]
-        try {
-            $item.SubItems[1].Text = 'Memeriksa...'; [Windows.Forms.Application]::DoEvents()
-            if (& $s.Check) { $item.SubItems[1].Text = 'Sudah terinstal di PC Anda'; $item.Checked = $true; Say "$($s.Name): sudah terinstal, dilewati" }
-            else {
-                $item.SubItems[1].Text = 'Memproses...'; Say "$($s.Name): mulai"
-                $bar.Style = 'Marquee'
+
+function CheckAll {
+    $build = [Environment]::OSVersion.Version.Build
+    $free = [int]((Get-PSDrive (Split-Path $App -Qualifier).TrimEnd(':')).Free / 1GB)
+    Say "Windows build $build (minimal 19045), ruang kosong $free GB (disarankan 10 GB)"
+    Say "GPU NVIDIA: $(if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {'terdeteksi'} else {'tidak terdeteksi, model berjalan di CPU (lebih lambat)'})"
+    for ($i = 0; $i -lt $steps.Count; $i++) {
+        $item = $list.Items[$i]; $item.SubItems[1].Text = 'Memeriksa...'; [Windows.Forms.Application]::DoEvents()
+        try { $found = [bool](& $steps[$i].Check) } catch { $found = $false }
+        $script:have[$i] = $found; $item.Checked = $found
+        $item.SubItems[1].Text = if ($found) { 'Sudah terinstal di PC Anda' } else { 'Belum terinstal' }
+    }
+    $script:state = 'install'; $script:busy = $false; $btn.Enabled = $true; $btn.Text = 'Instal'
+    $now.Text = 'Klik Instal untuk memasang pendukung yang belum ada (perlu internet).'
+}
+function InstallAll {
+    $script:busy = $true; $btn.Enabled = $false; $btn.Text = 'Mohon tunggu...'; $failed = 0
+    for ($i = 0; $i -lt $steps.Count; $i++) {
+        $s = $steps[$i]; $item = $list.Items[$i]
+        if (-not $script:have[$i]) {
+            try {
+                $item.SubItems[1].Text = 'Memproses...'; Say "$($s.Name): mulai"; $bar.Style = 'Marquee'
                 & $s.Install
                 $item.SubItems[1].Text = 'Selesai'; $item.Checked = $true; Say "$($s.Name): selesai"
-            }
-        } catch { $failed++; $item.SubItems[1].Text = 'GAGAL'; Say "$($s.Name): $($_.Exception.Message)" }
-        $i++; $bar.Style = 'Blocks'; $bar.Value = [int](100 * $i / $steps.Count)
+            } catch { $failed++; $item.SubItems[1].Text = 'GAGAL'; Say "$($s.Name): $($_.Exception.Message)" }
+        }
+        $bar.Style = 'Blocks'; $bar.Value = [int](100 * ($i + 1) / $steps.Count)
     }
-    # Salin pengaturan dan riwayat lama sekali saja
     $old = "$env:APPDATA\NusantaraAI"; $new = "$env:APPDATA\OnoAI"
     if ((Test-Path $old) -and -not (Test-Path $new)) { New-Item $new -ItemType Directory | Out-Null; Copy-Item "$old\*.json" $new }
-    Say "Blender (opsional): $(if (Test-Path "$env:ProgramFiles\Blender Foundation") {'terdeteksi'} else {'tidak terpasang'})"
-    $script:busy = $false; $script:ok = ($failed -eq 0); $btn.Enabled = $true
+    $script:busy = $false; $script:ok = ($failed -eq 0); $script:state = 'done'; $btn.Enabled = $true
     if ($script:ok) { $now.Text = 'Semua komponen siap.'; $btn.Text = 'Buka OnoAI' }
     else { $now.Text = "$failed komponen gagal. Jalankan 'Cek komponen OnoAI' untuk mengulang."; $btn.Text = 'Tutup' }
-})
+}
+$form.Add_Shown({ CheckAll; if ($Auto) { InstallAll; if ($script:ok) { $form.Close() } } })
 $btn.Add_Click({
-    if ($script:ok) { Start-Process (Join-Path $Agent '.venv\Scripts\pythonw.exe') -ArgumentList "`"$App\desktop_ui\app_ui.py`"" -WorkingDirectory "$App\desktop_ui" }
+    if ($script:state -eq 'install') { InstallAll; return }
+    if ($script:ok -and -not $Auto) { Start-Process (Join-Path $Agent '.venv\Scripts\pythonw.exe') -ArgumentList "`"$App\desktop_ui\app_ui.py`"" -WorkingDirectory "$App\desktop_ui" }
     $form.Close()
 })
 [void]$form.ShowDialog()
-
+exit ([int](-not $script:ok))

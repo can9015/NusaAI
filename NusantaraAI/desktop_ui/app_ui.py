@@ -1,4 +1,5 @@
 """Launcher NusantaraAI Desktop: server otomatis + jendela."""
+import sys
 from pathlib import Path
 from wsgiref.simple_server import WSGIServer
 
@@ -6,6 +7,7 @@ import webview
 
 import window_icon
 
+from core import updater
 from core.api import Api
 from core.server import Server
 
@@ -14,6 +16,8 @@ from core.server import Server
 WSGIServer.request_queue_size = 128
 
 if __name__ == "__main__":
+    if updater.start_if_needed():
+        sys.exit()
     server = Server()
     server.start()
     api = Api(server)
