@@ -8,7 +8,7 @@
  <input id="q" placeholder="Search" oninput="render()" style="border:1px solid #e5e5e5;border-radius:8px;padding:4px 9px">
  <div class="row"><button class="grow" onclick="filterProject()">Projects</button><button onclick="newProject()" title="Proyek baru">＋</button></div>
  <button onclick="library()">Your library</button>
- <button onclick="panel('Explore','Belum ada konten untuk dijelajahi.')">Explore <span class="muted">Beta</span></button>
+ <button onclick="openSettings('explore')">Explore <span class="muted">Beta</span></button>
  <button onclick="plugins()">Plugins</button>
  <details open id="recents"><summary>Recents</summary><div id="list"></div></details>
  <button onclick="q.value='';project.value='';render()">View all</button>
@@ -33,4 +33,5 @@
 <script src="js/settings/menu.js"></script>
 <script src="js/settings/pages/account.js"></script>
 <script src="js/settings/pages/plugins.js"></script>
-<script src="js/settings/pages/general.js"></script></body></html>
+<script src="js/settings/pages/general.js"></script>
+<script src="js/settings/pages/workspace.js"></script></body></html>

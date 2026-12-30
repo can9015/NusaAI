@@ -14,3 +14,4 @@ body.dark,body.dark main,body.dark .box,body.dark #settings{background:#222;colo
 body.dark aside,body.dark #smenu,body.dark pre,body.dark .user,body.dark code,body.dark select{background:#2c2c2a;color:#eee}
 body.dark button:hover,body.dark #smenu .on{background:#3a3a37}
 body.dark textarea,body.dark input{background:transparent;color:#eee}
+.thinking{animation:pulse 1.4s ease-in-out infinite}@keyframes pulse{50%{opacity:.35}}

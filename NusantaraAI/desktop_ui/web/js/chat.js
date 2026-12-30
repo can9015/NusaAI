@@ -3,10 +3,13 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const api=()=>window.pywebview.api, save=()=>api().save(chats), chat=()=>chats.find(c=>c.id===cur);
 const hl=s=>esc(s).replace(/(#(?!\d+;).*|(?<!:)\/\/.*)|(&#3[49];.*?&#3[49];)|\b(def|class|return|import|from|if|else|for|while|const|let|function|async|await|try|except)\b/g,
  (m,c,s,k)=>`<span class="${c?'c':s?'s':'k'}">${m}</span>`);
+const math=t=>t.split(/(`[^`]*`)/).map((x,i)=>i%2&&!/^`\$[^`]*\$`$/.test(x)?x:x.replace(/`?\$\$?([^$\n]*[\\^][^$\n]*)\$\$?`?/g,(_,f)=>f
+ .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g,'($1)/($2)').replace(/\\sqrt\{([^{}]*)\}/g,'√($1)').replace(/\\pi/g,'π').replace(/\\times/g,'×').replace(/\\cdot/g,'·').replace(/\\approx/g,'≈').replace(/\\leq?(?![a-z])/g,'≤').replace(/\\geq?(?![a-z])/g,'≥')
+ .replace(/\^\{?([23])\}?/g,(m,n)=>n==='2'?'²':'³').replace(/\\text\{([^{}]*)\}/g,'$1'))).join('');
 function md(t){
  return t.split(/^```/m).map((p,i)=>{
   if(i%2)return `<button onclick="copy(this.nextElementSibling.innerText)">Copy</button><pre><code>${hl(p.replace(/^.*\n/,''))}</code></pre>`;
-  return p.split(/\n{2,}/).map(b=>{
+  return math(p).split(/\n{2,}/).map(b=>{
    let h=esc(b).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank">$1</a>');
    const m=h.match(/^(#{1,4}) (.*)$/s); if(m)return `<h${m[1].length+1}>${m[2]}</h${m[1].length+1}>`;
    if(/^\|/.test(h))return '<table>'+h.split('\n').filter(r=>!/^[|\s:-]+$/.test(r)).map(r=>'<tr>'+r.split('|').slice(1,-1).map(c=>`<td>${c}</td>`).join('')+'</tr>').join('')+'</table>';
@@ -21,7 +24,7 @@ function aiHtml(m,i,last){
  const live=busy&&last;
  return `<div class="ai">${m.steps.map(s=>`<details data-k="${i}-${esc(s.id)}"><summary>${esc(s.label)}</summary>${esc(s.body)}</details>`).join('')}
  ${md(m.text)}${m.art.map(a=>a.image?`<img src="${esc(a.image)}" style="max-width:100%">`:`<details><summary>${esc(a.title||'Artifact')}</summary>${esc(a.content)}</details>`).join('')}
- ${live?'<div class="muted">Sedang memproses…</div>':''}
+ ${live?`<div class="muted thinking">${esc(m.status||'Berpikir…')} <span id="elapsed"></span></div>`:''}
  ${m.error?`<div class="error">${esc(m.error)} <button onclick="regen()">Try again</button></div>`:''}
  ${live?'':`<div class="muted"><button onclick="copy(chat().messages[${i}].text)">Copy</button><button onclick="speak(${i})">Read aloud</button>${last?'<button onclick="regen()">Regenerate</button>':''}</div>`}</div>`;
 }
@@ -67,13 +70,14 @@ function send(){
 }
 function ask_(c){
  const u=c.messages.at(-1), history=c.messages.slice(0,-1).map(m=>({role:m.role,content:m.text}));
- const m={role:'assistant',text:'',steps:[],art:[],error:''};c.messages.push(m);busy=true;run={id:'r'+Date.now(),chat:c.id,m};render();
+ const m={role:'assistant',text:'',steps:[],art:[],error:''};c.messages.push(m);busy=true;run={id:'r'+Date.now(),chat:c.id,m,start:Date.now()};render();
  api().send(run.id,{message:u.text,files:u.files,history,model:model.value,level:level.value,mode:mode.value.toLowerCase(),kind:kind.value.toLowerCase()});
 }
 function step(m,id,label,body,append){let s=m.steps.find(x=>x.id===id);if(!s)m.steps.push(s={id,label,body:''});s.label=label;s.body=append?s.body+body:body||s.body}
 function onEvent(id,e){
  if(!run||run.id!==id)return;const m=run.m;
  if(e.type==='token')m.text+=e.text;
+ else if(e.type==='status')m.status=e.text;
  else if(e.type==='thinking')step(m,'think','Thought process',e.text||'',true);
  else if(e.type==='tool_start')step(m,e.id||e.name,`Menjalankan ${e.name}…`,e.input||'');
  else if(e.type==='tool_end')step(m,e.id||e.name,`Used ${e.name}`,e.output||'');
@@ -93,3 +97,4 @@ ondragleave=e=>{if(isFile(e)&&!--depth)drop.style.display='none'};
 ondragover=e=>e.preventDefault();
 ondrop=e=>{e.preventDefault();depth=0;drop.style.display='none';addFiles(e.dataTransfer.files)};
 addEventListener('pywebviewready',async()=>{chats=await api().load();chats.forEach(c=>addProject(c.project));open_(null)});
+setInterval(()=>{const e=document.getElementById('elapsed');if(e&&run)e.textContent=Math.round((Date.now()-run.start)/1000)+' dtk'},500);

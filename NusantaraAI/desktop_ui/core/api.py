@@ -1,7 +1,18 @@
 """API lengkap untuk jendela: chat + pengaturan."""
+import re
+
 import bridge
 
 from . import chat_api, plugins, store
+
+
+def needs_blender(payload):
+    """Mode Blender, atau prompt Blender live saat plugin Blender aktif."""
+    if payload.get("kind") == "blender":
+        return True
+    text = str(payload.get("message", "")).casefold()
+    return bool(store.load()["plugins"].get("blender") and re.search(r"\bblender\b", text)
+                and re.search(r"\b(mcp|live|scene|cube|object|objek|collection|mesh)\b", text))
 
 
 class Api(chat_api.Api):
@@ -29,9 +40,27 @@ class Api(chat_api.Api):
     def blender_status(self):
         return plugins.blender_status()
 
+    def _emit(self, run_id, event):
+        if event.get("type") == "error" and "Cannot connect to Blender" in str(event.get("message")):
+            event = {"type": "error", "message": "Belum bisa terhubung ke Blender. Buka Blender, jalankan server MCP, lalu Try again."}
+        super()._emit(run_id, event)
+
     def _run(self, run_id, payload, stop):
-        if not self._server.ready.wait(60):
-            self._emit(run_id, {"type": "error", "message": self._server.error or "Server belum siap."})
+        def status(text):
+            self._emit(run_id, {"type": "status", "text": text})
+
+        error = ""
+        if not self._server.ready.is_set():
+            status("Menunggu server…")
+            if not self._server.ready.wait(60):
+                error = self._server.error or "Server belum siap."
+        kind = payload.get("kind")
+        blender = needs_blender(payload)
+        if not error and blender and not bridge.MOCK:
+            error = plugins.ensure_blender(status, stop)
+        if error:
+            self._emit(run_id, {"type": "error", "message": error})
             self._emit(run_id, {"type": "done"})
             return
+        status({"blender": "Membaca scene Blender…", "code": "Menulis kode…"}.get("blender" if blender else kind, "Menyusun jawaban…"))
         super()._run(run_id, payload, stop)

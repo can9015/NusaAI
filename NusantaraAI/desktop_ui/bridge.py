@@ -61,6 +61,8 @@ def stream(payload):
     )
     if answer is None:
         answer = "```json\n" + json.dumps(result, indent=2, ensure_ascii=False) + "\n```"
+    if result.get("skill"):
+        yield {"type": "tool_end", "id": "skill", "name": "skill " + str(result["skill"])}
     yield {"type": "token", "text": answer}
     yield {"type": "done"}
 
