@@ -2,11 +2,9 @@
 import json
 import os
 import threading
-from pathlib import Path
-
-import webview
 
 import bridge
+from features.prefs.desktop import choose_path
 
 from . import store
 
@@ -61,7 +59,6 @@ class Api:
         self._emit(run_id, {"type": "done"})
 
     def export(self, name, text):
-        path = self._window.create_file_dialog(webview.SAVE_DIALOG, save_filename=name)
-        if path:
-            target = path if isinstance(path, str) else path[0]
-            Path(target).write_text(text, "utf-8")
+        target = choose_path(self._window, name)
+        if target:
+            target.write_text(text, "utf-8")

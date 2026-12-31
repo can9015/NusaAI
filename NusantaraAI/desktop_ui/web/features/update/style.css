@@ -1,5 +1,5 @@
 /* Ikon di header */
-#upd-open{position:relative;display:grid;place-items:center;width:32px;height:32px;padding:0}
+#upd-open{position:relative;display:inline-flex;align-items:center;gap:5px}
 #upd-open.on{background:#ecece9}
 #upd-open.has-update{color:#0b6e6e;background:#e3f1f0}
 #upd-open.has-update::after{content:'';position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:#e8912d;border:2px solid #fff}

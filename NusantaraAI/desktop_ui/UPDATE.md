@@ -1,8 +1,10 @@
-# Pusat pembaruan baru
+# Pengaturan lebih lengkap
 
-Informasi update sekarang ada di satu tempat yang rapi.
+Appearance, Capabilities, Notifications, dan Apps kini lengkap.
 
-- Ikon pembaruan di sebelah kiri Share
-- Ikon berdenyut dan berbadge saat ada versi baru
-- Panel kanan berisi catatan rilis dan panduan
-- Pilihan Perbaharui sekarang atau Perbaharui nanti
+- Tombol Update di header memakai judul
+- Pilihan huruf, lebar percakapan, gerakan, dan kontras
+- Notifikasi Windows saat jawaban selesai
+- Folder unduhan, jalan saat Windows menyala, dan jaga komputer tetap menyala
+- Ikon di menu Settings
+- Pintasan Ctrl+K dan / untuk mencari

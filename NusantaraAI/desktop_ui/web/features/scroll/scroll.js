@@ -39,7 +39,7 @@
  };
  // kirim pesan atau buat ulang: langsung ke bawah
  const baseAsk=ask_;
- ask_=c=>{follow=true;baseAsk(c)};
+ ask_=c=>{if(S?.scroll_on_send!==false)follow=true;baseAsk(c)};
  // jawaban selesai: fokus ke balasan terbaru
  const baseEvent=onEvent;
  onEvent=(id,e)=>{
