@@ -1,25 +1,3 @@
-// {
-//   "version": "2.0.0",
-//   "tasks": [
-//     {
-//       "label": "Git Quick Push",
-//       "type": "process",
-//       "command": "powershell.exe",
-//       "args": [
-//         "-NoProfile",
-//         "-ExecutionPolicy",
-//         "Bypass",
-//         "-Command",
-//         "$ErrorActionPreference = 'Stop'; Set-Location -LiteralPath '${workspaceFolder}'; $gitCommand = Get-Command git -ErrorAction SilentlyContinue; if (-not $gitCommand) { throw 'Git executable tidak ditemukan di PATH.' }; $git = $gitCommand.Source; $branch = (& $git branch --show-current | Out-String).Trim(); if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($branch)) { throw 'Branch Git tidak ditemukan.' }; $origin = (& $git remote get-url origin | Out-String).Trim(); if ($LASTEXITCODE -ne 0 -or $origin -ne 'https://github.com/can9015/NusaAI.git') { throw 'Remote repository tidak sesuai. Task dihentikan demi keamanan.' }; & $git add -A; if ($LASTEXITCODE -ne 0) { throw 'git add gagal.' }; $stagedFiles = @(& $git diff --cached --name-only); if ($LASTEXITCODE -ne 0) { throw 'Gagal membaca daftar file staged.' }; $blocked = @($stagedFiles | Where-Object { $_ -match '(^|/)(\\.venv|venv|__pycache__|node_modules)/' -or $_ -match '\\.py[co]$' -or (($_ -match '(^|/)\\.env($|\\.)') -and ($_ -notmatch '(^|/)\\.env\\.example$')) -or $_ -match '(^|/)(secrets|credentials)/' -or $_ -match '\\.(pem|key)$' -or $_ -match '^NusantaraAI/blender_mcp(/|$)' }); if ($blocked.Count -gt 0) { Write-Host 'File berikut diblokir agar tidak ikut terunggah:' -ForegroundColor Red; $blocked | ForEach-Object { Write-Host \"  $_\" -ForegroundColor Red }; throw 'Commit dibatalkan. Periksa .gitignore dan file tersebut.' }; $indexEntries = @(& $git ls-files --stage); if ($LASTEXITCODE -ne 0) { throw 'Gagal memeriksa Git index.' }; $embeddedRepos = @($indexEntries | Where-Object { $_ -match '^160000 ' }); if ($embeddedRepos.Count -gt 0) { Write-Host $embeddedRepos; throw 'Ditemukan embedded Git repository/submodule. Commit dibatalkan.' }; & $git diff --cached --quiet; $diffCode = $LASTEXITCODE; if ($diffCode -eq 1) { $message = 'Update NusaAI ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'); & $git commit -m $message; if ($LASTEXITCODE -ne 0) { throw 'git commit gagal.' } } elseif ($diffCode -eq 0) { Write-Host 'Tidak ada perubahan baru untuk di-commit.' } else { throw 'Pemeriksaan staged changes gagal.' }; & $git push -u origin $branch; if ($LASTEXITCODE -ne 0) { throw 'git push gagal.' }; Write-Host '=== STATUS AKHIR ==='; & $git status --short --branch"
-//       ],
-//       "options": {
-//         "cwd": "${workspaceFolder}"
-//       },
-//       "problemMatcher": []
-//     }
-//   ]
-// }
-
 {
   "version": "2.0.0",
   "tasks": [
@@ -32,7 +10,24 @@
         "-ExecutionPolicy",
         "Bypass",
         "-Command",
-        "$ErrorActionPreference = 'Stop'; Set-Location -LiteralPath '${workspaceFolder}'; $gitCommand = Get-Command git -ErrorAction SilentlyContinue; if (-not $gitCommand) { throw 'Git executable tidak ditemukan di PATH.' }; $git = $gitCommand.Source; $branch = 'stable'; $origin = (& $git remote get-url origin | Out-String).Trim(); if ($LASTEXITCODE -ne 0 -or $origin -ne 'https://github.com/can9015/NusaAI.git') { throw 'Remote repository tidak sesuai. Task dihentikan.' }; Write-Host '=== TARGET BRANCH: STABLE ===' -ForegroundColor Cyan; & $git fetch origin; if ($LASTEXITCODE -ne 0) { throw 'git fetch gagal.' }; $remoteStable = @(& $git ls-remote --heads origin stable); if ($LASTEXITCODE -ne 0 -or $remoteStable.Count -eq 0) { throw 'Remote branch stable tidak ditemukan.' }; $currentBranch = (& $git branch --show-current | Out-String).Trim(); if ($currentBranch -ne $branch) { $localStable = (& $git branch --list stable | Out-String).Trim(); if ([string]::IsNullOrWhiteSpace($localStable)) { & $git switch --track -c stable origin/stable } else { & $git switch stable }; if ($LASTEXITCODE -ne 0) { throw 'Gagal berpindah ke stable. Periksa perubahan lokal atau konflik.' } }; $currentBranch = (& $git branch --show-current | Out-String).Trim(); if ($currentBranch -ne 'stable') { throw 'Keamanan: branch aktif bukan stable. Commit dibatalkan.' }; & $git pull --ff-only origin stable; if ($LASTEXITCODE -ne 0) { throw 'Pull stable gagal atau branch mengalami divergensi.' }; & $git add -A; if ($LASTEXITCODE -ne 0) { throw 'git add gagal.' }; $stagedFiles = @(& $git diff --cached --name-only); if ($LASTEXITCODE -ne 0) { throw 'Gagal membaca staged files.' }; $blocked = @($stagedFiles | Where-Object { $_ -match '(^|/)(\\.venv|venv|__pycache__|node_modules)/' -or $_ -match '\\.py[co]$' -or (($_ -match '(^|/)\\.env($|\\.)') -and ($_ -notmatch '(^|/)\\.env\\.example$')) -or $_ -match '(^|/)(secrets|credentials)/' -or $_ -match '\\.(pem|key)$' -or $_ -match '^NusantaraAI/blender_mcp(/|$)' }); if ($blocked.Count -gt 0) { Write-Host 'File diblokir:' -ForegroundColor Red; $blocked | ForEach-Object { Write-Host \"  $_\" -ForegroundColor Red }; throw 'Commit dibatalkan karena file sensitif atau file terlarang.' }; $indexEntries = @(& $git ls-files --stage); if ($LASTEXITCODE -ne 0) { throw 'Gagal memeriksa Git index.' }; $embeddedRepos = @($indexEntries | Where-Object { $_ -match '^160000 ' }); if ($embeddedRepos.Count -gt 0) { $embeddedRepos | ForEach-Object { Write-Host $_ }; throw 'Embedded Git repository/submodule ditemukan. Commit dibatalkan.' }; & $git diff --cached --quiet; $diffCode = $LASTEXITCODE; if ($diffCode -eq 1) { $message = 'Update NusaAI ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'); & $git commit -m $message; if ($LASTEXITCODE -ne 0) { throw 'git commit gagal.' } } elseif ($diffCode -eq 0) { Write-Host 'Tidak ada perubahan baru untuk di-commit.' } else { throw 'Pemeriksaan staged changes gagal.' }; & $git push -u origin stable; if ($LASTEXITCODE -ne 0) { throw 'git push ke stable gagal.' }; Write-Host '=== STATUS AKHIR ===' -ForegroundColor Green; & $git status --short --branch; & $git log -1 --oneline; Write-Host '=== PUSH SELESAI: origin/stable ===' -ForegroundColor Green"
+        "$ErrorActionPreference = 'Stop'; Set-Location -LiteralPath '${workspaceFolder}'; $gitCommand = Get-Command git -ErrorAction SilentlyContinue; if (-not $gitCommand) { throw 'Git executable tidak ditemukan di PATH.' }; $git = $gitCommand.Source; $branch = (& $git branch --show-current | Out-String).Trim(); if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($branch)) { throw 'Branch Git tidak ditemukan.' }; $origin = (& $git remote get-url origin | Out-String).Trim(); if ($LASTEXITCODE -ne 0 -or $origin -ne 'https://github.com/can9015/NusaAI.git') { throw 'Remote repository tidak sesuai. Task dihentikan demi keamanan.' }; & $git add -A; if ($LASTEXITCODE -ne 0) { throw 'git add gagal.' }; $stagedFiles = @(& $git diff --cached --name-only); if ($LASTEXITCODE -ne 0) { throw 'Gagal membaca daftar file staged.' }; $blocked = @($stagedFiles | Where-Object { $_ -match '(^|/)(\\.venv|venv|__pycache__|node_modules)/' -or $_ -match '\\.py[co]$' -or (($_ -match '(^|/)\\.env($|\\.)') -and ($_ -notmatch '(^|/)\\.env\\.example$')) -or $_ -match '(^|/)(secrets|credentials)/' -or $_ -match '\\.(pem|key)$' -or $_ -match '^NusantaraAI/blender_mcp(/|$)' }); if ($blocked.Count -gt 0) { Write-Host 'File berikut diblokir agar tidak ikut terunggah:' -ForegroundColor Red; $blocked | ForEach-Object { Write-Host \"  $_\" -ForegroundColor Red }; throw 'Commit dibatalkan. Periksa .gitignore dan file tersebut.' }; $indexEntries = @(& $git ls-files --stage); if ($LASTEXITCODE -ne 0) { throw 'Gagal memeriksa Git index.' }; $embeddedRepos = @($indexEntries | Where-Object { $_ -match '^160000 ' }); if ($embeddedRepos.Count -gt 0) { Write-Host $embeddedRepos; throw 'Ditemukan embedded Git repository/submodule. Commit dibatalkan.' }; & $git diff --cached --quiet; $diffCode = $LASTEXITCODE; if ($diffCode -eq 1) { $message = 'Update NusaAI ' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'); & $git commit -m $message; if ($LASTEXITCODE -ne 0) { throw 'git commit gagal.' } } elseif ($diffCode -eq 0) { Write-Host 'Tidak ada perubahan baru untuk di-commit.' } else { throw 'Pemeriksaan staged changes gagal.' }; & $git push -u origin $branch; if ($LASTEXITCODE -ne 0) { throw 'git push gagal.' }; Write-Host '=== STATUS AKHIR ==='; & $git status --short --branch"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+
+    {
+      "label": "Release to Stable",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\.vscode\\release-stable.ps1"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
