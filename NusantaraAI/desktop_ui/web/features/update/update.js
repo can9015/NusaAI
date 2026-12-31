@@ -1,14 +1,13 @@
-// Judul versi di atas Recents; tombol muncul bila ada versi baru di GitHub.
+// Nomor versi di bawah kotak input; tombol update muncul bila ada versi baru.
 const updateUI=(()=>{
  const box=document.getElementById('update');
  let state=null, armed=false, message='';
  function draw(){
-  const s=state||{};
-  const version=s.installed?(s.version?'versi '+s.version:''):'mode pengembangan';
-  box.innerHTML=`<div class="upd-title">OnoAI <span class="muted">${esc(version)}</span></div>`
-   +(s.available?`<div class="upd-card"><b>${s.failed?'Update terakhir gagal':'Update tersedia'}</b><span class="muted">${esc(s.title||'')}</span>
-     <button onclick="updateUI.install()">${armed?'Klik lagi: aplikasi akan ditutup':s.failed?'Coba lagi':'⬇ Download &amp; pasang'}</button></div>`:'')
-   +(message?`<div class="muted">${esc(message)}</div>`:'');
+  const s=state||{}, next=s.latest_version&&s.latest_version!==s.version?' V.'+s.latest_version:'';
+  const label=armed?'Klik lagi: aplikasi akan ditutup':(s.failed?'Update gagal, coba lagi':'Update'+next);
+  box.innerHTML=(s.version?`<span class="ver">V.${esc(s.version)}</span>`:'')
+   +(s.available?`<button class="upd-btn" title="${esc(s.title||'Update tersedia')}" onclick="updateUI.install()">${icons.ui('download')} ${esc(label)}</button>`:'')
+   +(message?`<span class="upd-msg">${esc(message)}</span>`:'');
  }
  async function check(){
   try{state=await api().update_status()}catch(e){return}
@@ -22,5 +21,5 @@ const updateUI=(()=>{
  }
  draw();
  addEventListener('pywebviewready',()=>{check();setInterval(check,30*60*1000)});
- return {check,install};
+ return {check,install,version:()=>state?.version||''};
 })();

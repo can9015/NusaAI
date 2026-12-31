@@ -10,12 +10,32 @@ from . import store
 
 APP = Path(__file__).resolve().parents[2]
 API = "https://api.github.com/repos/can9015/NusaAI/commits/stable"
+RAW = "https://raw.githubusercontent.com/can9015/NusaAI/{}/NusantaraAI/desktop_ui/VERSION"
+NUMBER = re.compile(r"\d+(\.\d+){1,4}")
 
 
 def _read(name):
     try:
         return (APP / name).read_text("utf-8-sig").strip()
     except OSError:
+        return ""
+
+
+def _number(text):
+    text = text.strip()
+    return text if NUMBER.fullmatch(text) else ""
+
+
+def version():
+    """Nomor versi aplikasi (desktop_ui/VERSION), mis. 0.1.1.1."""
+    return _number(_read("desktop_ui/VERSION"))
+
+
+def _latest_version(sha):
+    try:
+        with urllib.request.urlopen(RAW.format(sha), timeout=4) as response:
+            return _number(response.read(40).decode("ascii"))
+    except (OSError, ValueError):
         return ""
 
 
@@ -34,13 +54,14 @@ def _latest():
 
 
 def status():
-    """Keadaan versi untuk ditampilkan di sidebar."""
-    result = {"installed": store.INSTALLED, "version": _read("version.txt")[:7], "available": False}
+    """Keadaan versi untuk ditampilkan di bawah kotak input."""
+    result = {"installed": store.INSTALLED, "version": version(), "available": False}
     if not store.INSTALLED:
         return result
     sha, title = _latest()
     if sha and sha != _read("version.txt"):
-        result.update(available=True, latest=sha, title=title, failed=sha == _read("failed.txt"))
+        result.update(available=True, latest=sha, title=title, failed=sha == _read("failed.txt"),
+                      latest_version=_latest_version(sha))
     return result
 
 
