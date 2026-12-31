@@ -1,6 +1,6 @@
 // Menu dialog dikelompokkan; Account paling atas.
 (()=>{
- const GROUPS=[['account','billing','upgrade'],['appearance','language','notifications','wellbeing','privacy'],
+ const GROUPS=[['account','onoai','billing','upgrade'],['appearance','language','notifications','wellbeing','privacy'],
   ['projects','library','explore'],['capabilities','plugins','code'],['apps','help']];
  dlg.tabIndex=-1;
  drawMenu=()=>{
