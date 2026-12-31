@@ -1,0 +1,10 @@
+#spage textarea{width:100%;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px 12px;resize:vertical;outline:0}
+#spage textarea:focus{border-color:#0b6e6e}
+#spage .tabs{display:flex;flex-wrap:wrap;gap:6px}
+#spage .tabs button.on,#spage .days button.on{background:#0b6e6e;color:#fff;border-color:#0b6e6e}
+#spage .days button{padding:4px 8px}
+#spage .file{display:flex;align-items:center;gap:10px;min-width:0}
+#spage .file .ficon{width:22px;height:26px;flex:none}
+#spage .file span{display:flex;flex-direction:column;overflow-wrap:anywhere}
+#spage .cmp{width:100%;border-collapse:collapse}
+#spage .cmp td,#spage .cmp th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}

@@ -1,10 +1,9 @@
-# Pengaturan lebih lengkap
+# Settings lebih lengkap
 
-Appearance, Capabilities, Notifications, dan Apps kini lengkap.
+Menu Settings dan Library kini lebih lengkap.
 
-- Tombol Update di header memakai judul
-- Pilihan huruf, lebar percakapan, gerakan, dan kontras
-- Notifikasi Windows saat jawaban selesai
-- Folder unduhan, jalan saat Windows menyala, dan jaga komputer tetap menyala
-- Ikon di menu Settings
-- Pintasan Ctrl+K dan / untuk mencari
+- Menu baru Your OnoAI: instruksi, memory, dan catatan tentang saya
+- Library dengan tab jenis file, pilih semua, dan hapus yang dicentang
+- Quiet hours dan laporan pemakaian di Wellbeing
+- Ekspor semua chat di Privacy
+- Account, Billing, Upgrade, Explore, Code, dan Plugins dilengkapi

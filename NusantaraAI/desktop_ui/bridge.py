@@ -6,6 +6,8 @@ import re
 import urllib.error
 import urllib.request
 
+from core import store
+
 URL = os.getenv("NUSA_URL", "http://127.0.0.1:8765").rstrip("/")
 TOKEN = os.getenv("NUSA_TOKEN", "").strip()
 MOCK = os.getenv("NUSA_MOCK") == "1"
@@ -70,6 +72,16 @@ def _message(payload):
     return text
 
 
+def _history(payload):
+    """Riwayat terakhir, didahului instruksi tetap dari Settings > Your OnoAI."""
+    history = payload.get("history", [])[-6:]
+    saved = store.load()
+    notes = "\n".join(str(saved.get(k) or "").strip()[:1500] for k in ("instructions", "about")).strip()
+    if notes:
+        history = [{"role": "user", "content": "Instruksi tetap dan info tentang saya:\n" + notes[:2000]}, *history]
+    return history
+
+
 def stream(payload):
     if MOCK:
         yield {"type": "token", "text": "**Mode simulasi.** Backend tidak dipanggil."}
@@ -86,7 +98,7 @@ def stream(payload):
         sources, searched = yield from _research(message, selected_skill)
     result = _call(
         "/api/chat",
-        {"message": message, "skill": selected_skill, "history": payload.get("history", [])[-6:],
+        {"message": message, "skill": selected_skill, "history": _history(payload),
          "images": images, "files": files, "memory": payload.get("memory") or [], "sources": sources},
     )
     answer = next(
