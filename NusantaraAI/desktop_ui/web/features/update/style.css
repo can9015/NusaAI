@@ -1,6 +1,40 @@
-#update{display:flex;align-items:center;gap:8px;min-width:max-content}
-#composer>.row.muted{flex-wrap:wrap}
-#update .ver{white-space:nowrap}
-#update .upd-btn{display:inline-flex;align-items:center;gap:4px;background:#0b6e6e;color:#fff;border-radius:999px;padding:2px 10px;font-size:12px;white-space:nowrap}
-#update .upd-btn svg{width:13px;height:13px}
-.upd-msg{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Ikon di header */
+#upd-open{position:relative;display:grid;place-items:center;width:32px;height:32px;padding:0}
+#upd-open.on{background:#ecece9}
+#upd-open.has-update{color:#0b6e6e;background:#e3f1f0}
+#upd-open.has-update::after{content:'';position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:#e8912d;border:2px solid #fff}
+#upd-open.pulse{animation:upd-pulse 1.8s ease-in-out infinite}
+@keyframes upd-pulse{0%{box-shadow:0 0 0 0 #0b6e6e66}60%{box-shadow:0 0 0 7px #0b6e6e00;background:#0b6e6e;color:#fff}100%{box-shadow:0 0 0 0 #0b6e6e00}}
+@media (prefers-reduced-motion:reduce){#upd-open.pulse{animation:none}}
+body.dark #upd-open.on{background:#3a3a37}
+body.dark #upd-open.has-update{color:#7fd0cc;background:#123b3b}
+body.dark #upd-open.has-update::after{border-color:#222}
+
+/* Panel kanan */
+#updp{width:clamp(300px,30vw,380px);padding:0;gap:0;border-right:0;border-left:1px solid #e5e5e5;min-height:0}
+#updp[hidden]{display:none}
+#updp button{text-align:center}
+.upd-head{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 8px 18px}
+.upd-head h3{margin:0;font-size:17px;font-weight:600}
+.upd-body{flex:1;overflow:auto;padding:4px 18px 14px;overflow-wrap:anywhere}
+.upd-body h4{margin:18px 0 4px;font-size:13px;font-weight:600;opacity:.65}
+.upd-body p{margin:6px 0}
+.upd-body ul{margin:6px 0;padding-left:20px}
+.upd-name{font-weight:600}
+.upd-status{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid #e6e6e2;border-radius:14px;padding:12px 14px}
+.upd-status.new{border-color:#0b6e6e;background:#eef7f7}
+.upd-status svg{width:22px;height:22px;flex:none;color:#0b6e6e;margin-top:2px}
+.upd-status div{display:flex;flex-direction:column;min-width:0}
+.upd-readme{margin-top:16px;border-top:1px solid #e6e6e2;padding-top:10px;white-space:normal;color:inherit;font-size:14px}
+.upd-readme summary{cursor:pointer;font-weight:600}
+.upd-readme h2,.upd-readme h3{font-size:15px;margin:10px 0 4px}
+.upd-foot{display:flex;flex-direction:column;gap:6px;padding:12px 18px 16px;border-top:1px solid #e6e6e2;text-align:center}
+#updp .upd-foot button{display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid #ddd;border-radius:999px;padding:7px 14px;background:#fff}
+#updp .upd-foot button.primary{background:#0b6e6e;border-color:#0b6e6e;color:#fff}
+#updp .upd-foot button.primary:hover:not(:disabled){background:#095a5a}
+body.dark #updp{border-color:#444}
+body.dark .upd-status,body.dark #updp .upd-foot button{background:#222;border-color:#41413d}
+body.dark .upd-status.new{background:#123b3b;border-color:#0b6e6e}
+body.dark .upd-status svg{color:#7fd0cc}
+body.dark #updp .upd-foot button.primary{background:#0b6e6e;border-color:#0b6e6e}
+body.dark .upd-readme,body.dark .upd-foot{border-color:#41413d}

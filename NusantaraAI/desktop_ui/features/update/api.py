@@ -1,4 +1,5 @@
 """Jembatan tampilan ke core/updater.py."""
+import re
 import threading
 
 from core import updater
@@ -7,6 +8,9 @@ from core import updater
 class UpdateApi:
     def update_status(self):
         return updater.status()
+
+    def update_notes(self, sha=""):
+        return updater.notes(sha if re.fullmatch(r"[0-9a-f]{40}", str(sha)) else "")
 
     def start_update(self):
         latest = updater.status()

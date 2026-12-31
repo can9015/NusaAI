@@ -27,6 +27,6 @@ Berkas tampilan harus berada di bawah `web/` karena jendela hanya memuat berkas 
 - `memory` (Python saja): arsip riwayat lokal untuk ingatan lintas chat (`agent/nusantara_ai/recall.py`).
 - `research` (tampilan saja): sumber yang ditelusuri (`agent/nusantara_ai/websearch.py`).
 - `icons` (tampilan saja): ikon SVG jenis file dan sumber.
-- `update`: nomor versi di bawah kotak input dan tombol update. Nomor versi ada di `desktop_ui/VERSION`
-  (naikkan sebelum menerbitkan rilis).
+- `update`: ikon di header, panel kanan pembaruan, dan nomor versi di bawah kotak input.
+  Sebelum rilis: naikkan `desktop_ui/VERSION` dan tulis catatan di `desktop_ui/UPDATE.md`.
 - `search` (tampilan saja): dialog Search dengan tab All, Progress, Artifacts, Sessions, Code, Project, Scheduled.

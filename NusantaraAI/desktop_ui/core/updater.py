@@ -10,7 +10,7 @@ from . import store
 
 APP = Path(__file__).resolve().parents[2]
 API = "https://api.github.com/repos/can9015/NusaAI/commits/stable"
-RAW = "https://raw.githubusercontent.com/can9015/NusaAI/{}/NusantaraAI/desktop_ui/VERSION"
+RAW = "https://raw.githubusercontent.com/can9015/NusaAI/{}/NusantaraAI/desktop_ui/{}"
 NUMBER = re.compile(r"\d+(\.\d+){1,4}")
 
 
@@ -31,12 +31,19 @@ def version():
     return _number(_read("desktop_ui/VERSION"))
 
 
-def _latest_version(sha):
+def _remote(sha, name):
+    """Isi teks desktop_ui/<name> pada commit tertentu; "" bila tidak bisa diambil."""
     try:
-        with urllib.request.urlopen(RAW.format(sha), timeout=4) as response:
-            return _number(response.read(40).decode("ascii"))
+        with urllib.request.urlopen(RAW.format(sha, name), timeout=4) as response:
+            return response.read(20000).decode("utf-8-sig", "replace").replace("\r\n", "\n").strip()
     except (OSError, ValueError):
         return ""
+
+
+def notes(sha=""):
+    """Catatan rilis dan readme: milik versi `sha` di GitHub, atau yang terpasang bila sha kosong."""
+    read = (lambda name: _remote(sha, name)) if sha else (lambda name: _read("desktop_ui/" + name))
+    return {"notes": read("UPDATE.md"), "readme": read("BACA_SAYA.md")}
 
 
 def _latest():
@@ -55,13 +62,14 @@ def _latest():
 
 def status():
     """Keadaan versi untuk ditampilkan di bawah kotak input."""
-    result = {"installed": store.INSTALLED, "version": version(), "available": False}
+    result = {"installed": store.INSTALLED, "version": version(), "available": False, "checked": False}
     if not store.INSTALLED:
         return result
     sha, title = _latest()
+    result["checked"] = bool(sha)
     if sha and sha != _read("version.txt"):
         result.update(available=True, latest=sha, title=title, failed=sha == _read("failed.txt"),
-                      latest_version=_latest_version(sha))
+                      latest_version=_number(_remote(sha, "VERSION")))
     return result
 
 
