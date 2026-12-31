@@ -18,12 +18,13 @@
 </aside>
 <main>
  <header><button onclick="nav.classList.toggle('hide')" title="Sidebar" data-icon="ui:menu"></button><b id="title"></b><button id="more" onclick="menu(cur)" data-icon="ui:more"></button><span style="flex:1"></span>
+ <button id="upd-open" title="Pembaruan" aria-label="Pembaruan" data-icon="ui:upgrade"></button>
  <button onclick="share()" data-icon="ui:share"> Share</button><button onclick="outline()" data-icon="ui:outline"> Outline</button></header>
  <div id="chat"><div class="col" id="msgs"></div></div>
  <div id="composer" class="col">
   <div class="box"><div id="chips"></div><textarea id="input" rows="1"></textarea>
    <div class="row"><button onclick="file.click()" title="Lampirkan file" data-icon="ui:plus"></button><span class="grow"></span><button onclick="voice()" title="Input suara" data-icon="ui:mic"></button><button id="go" onclick="busy?stop():send()" title="Kirim"></button></div></div>
-  <div class="row muted"><select id="project" onchange="render()" aria-label="Project" hidden><option value="">Project</option></select><span id="update" class="grow"></span>
+  <div class="row muted"><select id="project" onchange="render()" aria-label="Project" hidden><option value="">Project</option></select><span id="ver" class="grow"></span>
    <select id="model" aria-label="Model"><option value="">Model default</option></select><select id="level" aria-label="Reasoning"><option>Low</option><option selected>Medium</option><option>High</option></select><select id="mode" aria-label="Mode kerja"><option>Auto</option><option>Manual</option></select></div>
   <input type="file" id="file" multiple hidden onchange="addFiles(this.files);this.value=''">
  </div>
