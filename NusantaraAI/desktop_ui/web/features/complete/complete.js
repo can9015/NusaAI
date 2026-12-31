@@ -48,12 +48,19 @@
 
  const TYPES={Image:/\.(png|jpe?g|webp|gif|svg|bmp)$/i,Dokumen:/\.(docx?|pdf|xlsx?|pptx?|csv|txt|md)$/i,ZIP:/\.(zip|rar|7z|gz)$/i,Code:/\.(py|js|ts|html|css|json|sql|ps1|bat|sh|ya?ml|toml)$/i};
  const typeOf=n=>Object.keys(TYPES).find(k=>TYPES[k].test(n))||'Lainnya';
+ // gambar ditampilkan sebagai thumbnail, bukan baris daftar
+ const src=i=>i.o.image||(String(i.o.data||'').startsWith('data:image/')?i.o.data:'')
+  ||(i.o.format==='svg'&&i.o.document?'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(i.o.document):'');
+ const grid=list=>{const cards=list.map((i,n)=>src(i)?`<figure title="${esc(i.name)} - ${esc(i.c.title)}"><button data-open="${n}" aria-label="Buka chat ${esc(i.c.title)}"><img loading="lazy" src="${esc(src(i))}" alt="${esc(i.name)}"></button><input type="checkbox" data-n="${n}" aria-label="Pilih ${esc(i.name)}"></figure>`:'').join('');
+  return cards&&`<div class="gallery">${cards}</div>`};
  let tab='All';
  PAGES.library={async render(b){
   const all=items(), shown=all.filter(i=>tab==='All'||typeOf(i.name)===tab), picked=new Set();
   b.innerHTML='<h3>Your library</h3><nav class="tabs">'+['All',...Object.keys(TYPES),'Lainnya'].map(t=>`<button data-t="${t}" class="${t===tab?'on':''}">${t}</button>`).join('')+'</nav>'
    +row('<label><input type="checkbox" id="lall"> Pilih semua</label>','<button id="ldel" disabled>Hapus</button>')
-   +(shown.map((i,n)=>row(`<label class="file"><input type="checkbox" data-n="${n}"> ${icons.file(i.name)} <span>${esc(i.name)}<small class="muted">${esc(i.c.title)}</small></span></label>`,`<button data-open="${n}">Buka chat</button>`)).join('')||note('Belum ada file di tab ini.'))
+   +grid(shown)
+   +(shown.map((i,n)=>src(i)?'':row(`<label class="file"><input type="checkbox" data-n="${n}"> ${icons.file(i.name)} <span>${esc(i.name)}<small class="muted">${esc(i.c.title)}</small></span></label>`,`<button data-open="${n}">Buka chat</button>`)).join(''))
+   +(shown.length?'':note('Belum ada file di tab ini.'))
    +sec('Penyimpanan')+row('Folder unduhan<br><small class="muted" id="ldir"></small>','<button id="lpick">Pilih folder</button>')
    +note('Hapus hanya mengeluarkan file dari chat. File yang sudah diunduh tetap ada di folder.');
   const boxes=[...b.querySelectorAll('[data-n]')], del=el('ldel');

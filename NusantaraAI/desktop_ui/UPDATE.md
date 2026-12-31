@@ -1,9 +1,6 @@
-# Settings lebih lengkap
+# Gambar di Library jadi thumbnail
 
-Menu Settings dan Library kini lebih lengkap.
+Gambar di Your library kini tampil sebagai thumbnail.
 
-- Menu baru Your OnoAI: instruksi, memory, dan catatan tentang saya
-- Library dengan tab jenis file, pilih semua, dan hapus yang dicentang
-- Quiet hours dan laporan pemakaian di Wellbeing
-- Ekspor semua chat di Privacy
-- Account, Billing, Upgrade, Explore, Code, dan Plugins dilengkapi
+- Centang di pojok gambar untuk memilih dan menghapus
+- Klik gambar untuk membuka chatnya
