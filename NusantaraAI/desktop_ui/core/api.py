@@ -1,13 +1,12 @@
 """API lengkap untuk jendela: chat + pengaturan."""
 import base64
 import re
-from pathlib import Path
-
-import webview
 
 import bridge
 from features.files import FilesApi
 from features.memory import build_archive
+from features.prefs import PrefsApi
+from features.prefs.desktop import choose_path
 from features.remove_bg import RemoveBgApi
 from features.thinking import status_text
 from features.update import UpdateApi
@@ -24,7 +23,7 @@ def needs_blender(payload):
                 and re.search(r"\b(mcp|live|scene|cube|object|objek|collection|mesh)\b", text))
 
 
-class Api(UpdateApi, FilesApi, RemoveBgApi, chat_api.Api):
+class Api(UpdateApi, FilesApi, RemoveBgApi, PrefsApi, chat_api.Api):
     def __init__(self, server):
         super().__init__()
         self._server = server
@@ -50,10 +49,9 @@ class Api(UpdateApi, FilesApi, RemoveBgApi, chat_api.Api):
         return plugins.blender_status()
 
     def save_image(self, name, data_url):
-        path = self._window.create_file_dialog(webview.SAVE_DIALOG, save_filename=name)
-        if path:
-            target = path if isinstance(path, str) else path[0]
-            Path(target).write_bytes(base64.b64decode(data_url.split(",", 1)[1]))
+        target = choose_path(self._window, name)
+        if target:
+            target.write_bytes(base64.b64decode(data_url.split(",", 1)[1]))
 
     def _emit(self, run_id, event):
         if event.get("type") == "error" and "Cannot connect to Blender" in str(event.get("message")):

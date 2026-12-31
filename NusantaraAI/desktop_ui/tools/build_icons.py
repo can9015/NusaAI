@@ -33,6 +33,8 @@ UI = {
  "more": P("M5 12h.01M12 12h.01M19 12h.01"), "trash": P("M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"),
  "bell": P("M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"), "user": C(12, 8, 4) + P("M4 21c1-5 15-5 16 0"),
  "shield": P("M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"),
+ "card": '<rect x="3" y="5" width="18" height="14" rx="2"/>' + P("M3 10h18M7 15h3"),
+ "heart": P("M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-3 4.5 4.5 0 0 1 8 3c0 6-8 11-8 11z"),
 }
 APP = {"blender": CUBE, "code": CODE, "chat": CHAT, "files": FOLDER, "web": GLOBE,
        "remove_bg": P("M4 4h4M11 4h4M4 4v4M4 11v4M20 9v11H9z"),

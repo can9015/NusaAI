@@ -24,6 +24,10 @@ Source: "{#UvExe}"; DestDir: "{app}"; Flags: ignoreversion
 [INI]
 Filename: "{app}\installed.flag"; Section: "OnoAI"; Key: "installed"; String: "1"
 
+[Registry]
+; "Jalankan saat Windows menyala" dibuat dari Settings; di sini hanya dihapus saat uninstall
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "OnoAI"; Flags: dontcreatekey uninsdeletevalue
+
 [Icons]
 Name: "{autodesktop}\OnoAI"; Filename: "{app}\agent\.venv\Scripts\pythonw.exe"; Parameters: """{app}\desktop_ui\app_ui.py"""; WorkingDir: "{app}\desktop_ui"; IconFilename: "{app}\desktop_ui\web\assets\brand\onoai.ico"
 Name: "{autoprograms}\OnoAI"; Filename: "{app}\agent\.venv\Scripts\pythonw.exe"; Parameters: """{app}\desktop_ui\app_ui.py"""; WorkingDir: "{app}\desktop_ui"; IconFilename: "{app}\desktop_ui\web\assets\brand\onoai.ico"

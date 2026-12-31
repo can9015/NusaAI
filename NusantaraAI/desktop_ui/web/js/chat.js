@@ -66,10 +66,10 @@ const share=()=>chat()&&copy(chat().messages.map(m=>m.text).join('\n\n')).then((
 let speaking=null;
 function speak(btn,i){
  const key=cur+':'+i, stopIt=speaking===key&&speechSynthesis.speaking;speechSynthesis.cancel();speaking=null;
- if(!stopIt){const u=new SpeechSynthesisUtterance(chat().messages[i].text.replace(/```[\s\S]*?```/g,' ').replace(/[*#`>|_]/g,''));u.lang='id-ID';u.onend=u.onerror=()=>{if(speaking===key){speaking=null;render()}};speaking=key;speechSynthesis.speak(u)}
+ if(!stopIt){const u=new SpeechSynthesisUtterance(chat().messages[i].text.replace(/```[\s\S]*?```/g,' ').replace(/[*#`>|_]/g,''));u.lang='id-ID';const v=speechSynthesis.getVoices().find(v=>v.name===S?.voice);if(v){u.voice=v;u.lang=v.lang}u.rate=+S?.rate||1;u.onend=u.onerror=()=>{if(speaking===key){speaking=null;render()}};speaking=key;speechSynthesis.speak(u)}
  render();
 }
-function voice(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return panel('Suara','Input suara tidak tersedia. Tekan Win+H untuk dikte Windows.');const r=new R();r.lang='id-ID';r.onresult=e=>input.value+=e.results[0][0].transcript;r.onerror=()=>panel('Suara','Gagal merekam. Tekan Win+H untuk dikte Windows.');r.start()}
+function voice(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return panel('Suara','Input suara tidak tersedia. Tekan Win+H untuk dikte Windows.');const r=new R();r.lang=S?.dictation||'id-ID';r.onresult=e=>input.value+=e.results[0][0].transcript;r.onerror=()=>panel('Suara','Gagal merekam. Tekan Win+H untuk dikte Windows.');r.start()}
 function chips_(){chips.innerHTML=files.map(chip).join('')}
 function addFiles(l){for(const f of l){if(f.size>20e6){panel('File terlalu besar',esc(f.name)+' melebihi 20 MB.');continue}const r=new FileReader();r.onload=()=>{files.push({name:f.name,type:f.type,size:f.size,data:r.result});chips_()};r.readAsDataURL(f)}}
 function send(){
