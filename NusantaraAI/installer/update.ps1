@@ -16,7 +16,8 @@ function Mirror($from, $to) {
 }
 function Running { Get-Process python, pythonw -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$App\*" } }
 
-Start-Sleep 2
+# beri waktu aplikasi dan server menutup diri (maksimal 20 detik)
+foreach ($i in 1..20) { Start-Sleep 1; if (-not (Running)) { break } }
 if (Running) { [void][Windows.Forms.MessageBox]::Show('Tutup OnoAI dulu, lalu jalankan update lagi.', 'OnoAI'); exit 1 }
 try {
     if (-not $Sha) { $Sha = Invoke-RestMethod "https://api.github.com/repos/$Repo/commits/stable" -Headers @{Accept='application/vnd.github.sha'} }
