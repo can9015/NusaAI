@@ -9,7 +9,7 @@ INSTALLED = (Path(__file__).resolve().parents[2] / "installed.flag").is_file()
 DIR = Path(os.getenv("APPDATA", str(Path.home()))) / ("OnoAI" if INSTALLED else "NusantaraAI")
 FILE = DIR / "settings.json"
 DEFAULT = {"name": "", "photo": "", "theme": "light", "font": 15, "wrap": False, "sound": False,
-           "history": True, "web": True, "memory": True, "break_minutes": 0, "auto_update": True, "plugins": {"blender": False, "code": True}}
+           "history": True, "web": True, "memory": True, "break_minutes": 0, "update_auto": False, "plugins": {"blender": False, "code": True}}
 
 
 def load():

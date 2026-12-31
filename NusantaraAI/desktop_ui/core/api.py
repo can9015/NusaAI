@@ -10,6 +10,7 @@ from features.files import FilesApi
 from features.memory import build_archive
 from features.remove_bg import RemoveBgApi
 from features.thinking import status_text
+from features.update import UpdateApi
 
 from . import chat_api, plugins, store
 
@@ -23,7 +24,7 @@ def needs_blender(payload):
                 and re.search(r"\b(mcp|live|scene|cube|object|objek|collection|mesh)\b", text))
 
 
-class Api(FilesApi, RemoveBgApi, chat_api.Api):
+class Api(UpdateApi, FilesApi, RemoveBgApi, chat_api.Api):
     def __init__(self, server):
         super().__init__()
         self._server = server

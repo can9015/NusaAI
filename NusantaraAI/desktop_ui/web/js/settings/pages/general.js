@@ -6,7 +6,7 @@ PAGES.capabilities={async render(b){
  b.innerHTML='<h3>Capabilities</h3><p>Memuat…</p>';
  const r=await api().plugins();if(page!=='capabilities')return;
  b.innerHTML='<h3>Capabilities backend</h3>'+(r.ok?r.items.map(i=>row(esc(i.name),i.enabled?'Aktif':'Nonaktif')).join(''):`<div class="error">${esc(r.error)}</div>`)}};
-PAGES.notifications={render(b){b.innerHTML='<h3>Notifications</h3>'+row('Bunyi saat balasan selesai',sw('sound',S.sound))+row('Update otomatis OnoAI dari GitHub',sw('auto_update',S.auto_update));bind('sound','sound');bind('auto_update','auto_update')}};
+PAGES.notifications={render(b){b.innerHTML='<h3>Notifications</h3>'+row('Bunyi saat balasan selesai',sw('sound',S.sound))+row('Pasang update otomatis saat OnoAI dibuka',sw('update_auto',S.update_auto));bind('sound','sound');bind('update_auto','update_auto')}};
 PAGES.privacy={render(b){
  b.innerHTML='<h3>Privacy</h3>'+row('Simpan riwayat chat',sw('history',S.history))+row('Ingat percakapan lain',sw('memory',S.memory))+row('Pencarian web (hanya teks pertanyaan yang dikirim)',sw('web',S.web))+row('Hapus semua riwayat','<button id="wipe">Hapus</button>');
  bind('history','history');bind('memory','memory');bind('web','web');
