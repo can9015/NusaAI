@@ -30,5 +30,6 @@ Berkas tampilan harus berada di bawah `web/` karena jendela hanya memuat berkas 
 - `update`: ikon di header, panel kanan pembaruan, dan nomor versi di bawah kotak input.
   Sebelum rilis: naikkan `desktop_ui/VERSION` dan tulis catatan di `desktop_ui/UPDATE.md`.
 - `prefs`: halaman Appearance, Capabilities, Notifications, Apps, dan fungsi desktopnya (notifikasi, folder unduhan, startup).
+- `plugins`: halaman Settings > Plugins (kartu, izin, akun, daftar repo).
 - `audit`: plugin GitHub/folder PC, izin, laporan, dan perbaikan. Skill ada di `agent/nusantara_ai/skills/audit` (hanya baca).
 - `search` (tampilan saja): dialog Search dengan tab All, Progress, Artifacts, Sessions, Code, Project, Scheduled.

@@ -2,6 +2,7 @@
 import json
 import urllib.error
 import urllib.request
+from datetime import date
 from pathlib import Path
 
 import webview
@@ -17,13 +18,27 @@ def _file():
     return store.DIR / "audit.json"
 
 
+MODES = ("ask", "read", "low", "all")
+
+
+def _github(path, token):
+    """GET ke api.github.com; token tidak pernah dikirim ke alamat lain."""
+    request = urllib.request.Request("https://api.github.com" + path, headers={
+        "Authorization": "Bearer " + token, "User-Agent": "OnoAI-audit"})
+    with urllib.request.urlopen(request, timeout=15) as response:
+        return json.load(response)
+
+
 def _folders():
     # disimpan terpisah dari settings.json agar tampilan tidak bisa menambah folder tanpa dialog
     try:
         data = json.loads(_file().read_text("utf-8"))
-        return {"folders": list(data.get("folders", [])), "login": str(data.get("login", ""))}
+        saved = data.get("permissions") or {}
+        return {"folders": list(data.get("folders", [])), "login": str(data.get("login", "")),
+                "since": str(data.get("since", "")),
+                "permissions": {k: saved.get(k) if saved.get(k) in MODES else "low" for k in ("github", "local")}}
     except (OSError, ValueError, AttributeError):
-        return {"folders": [], "login": ""}
+        return {"folders": [], "login": "", "since": "", "permissions": {"github": "low", "local": "low"}}
 
 
 def _remember(data):
@@ -53,7 +68,26 @@ class AuditApi:
     def audit_access(self):
         data = _folders()
         connected = bool(vault.load())
-        return {"folders": data["folders"], "github": connected, "login": data["login"] if connected else ""}
+        return {**data, "github": connected, "login": data["login"] if connected else ""}
+
+    def audit_set_permission(self, plugin, mode):
+        data = _folders()
+        if plugin in data["permissions"] and mode in MODES:
+            data["permissions"][plugin] = mode
+            _remember(data)
+
+    def github_repos(self):
+        token = vault.load()
+        if not token:
+            return {"ok": False, "error": "GitHub belum terhubung."}
+        try:
+            found = _github("/user/repos?per_page=30&sort=pushed", token)
+            return {"ok": True, "items": [{"name": r["full_name"], "url": r["html_url"], "private": bool(r["private"]),
+                                           "language": r.get("language") or ""} for r in found]}
+        except urllib.error.HTTPError as exc:
+            return {"ok": False, "error": f"Daftar repo ditolak GitHub (HTTP {exc.code})."}
+        except (OSError, ValueError, KeyError, TypeError):
+            return {"ok": False, "error": "GitHub tidak terjangkau."}
 
     def audit_add_folder(self):
         path = self._window.create_file_dialog(webview.FOLDER_DIALOG)
@@ -76,11 +110,8 @@ class AuditApi:
         token = str(token or "").strip()
         if not token.isascii() or len(token) < 20 or any(c.isspace() for c in token):
             return {"ok": False, "error": "Token tidak terlihat benar."}
-        request = urllib.request.Request("https://api.github.com/user", headers={
-            "Authorization": "Bearer " + token, "User-Agent": "OnoAI-audit"})
         try:
-            with urllib.request.urlopen(request, timeout=15) as response:
-                login = json.load(response)["login"]
+            login = _github("/user", token)["login"]
         except urllib.error.HTTPError as exc:
             return {"ok": False, "error": f"GitHub menolak token (HTTP {exc.code})."}
         except (OSError, ValueError, KeyError):
@@ -89,7 +120,7 @@ class AuditApi:
             vault.save(token)
         except OSError as exc:
             return {"ok": False, "error": str(exc)}
-        _remember({**_folders(), "login": login})
+        _remember({**_folders(), "login": login, "since": date.today().isoformat()})
         return {"ok": True, "login": login}
 
     def github_disconnect(self):

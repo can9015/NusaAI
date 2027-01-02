@@ -98,6 +98,4 @@
   append(b,row('Jadikan kode panjang sebagai file',sw('cfile',S.code_files!==false))+row('Buka preview otomatis',sw('cprev',S.auto_preview!==false))+row('Plugin Code',sw('cplug',S.plugins.code)));
   bind('cfile','code_files');bind('cprev','auto_preview');el('cplug').onchange=e=>{S.plugins.code=e.target.checked;put()};
  });
- extend('plugins',b=>append(b,sec('Fitur bawaan')+[['Baca & buat file','Word, PDF, Excel, PowerPoint'],['Remove BG','Hapus latar gambar'],['Pencarian web','Atur di Capabilities'],['Clipboard','Tempel gambar']]
-  .map(([n,d])=>row(`<b>${n}</b><br><span class="muted">${d}</span>`,'Tersedia')).join('')+sec('Plugin tambahan')+row('Pasang plugin lain',soon)));
 })();

@@ -1,6 +1,13 @@
 // Audit kode: izin akses, daftar file, laporan bertahap, dan usulan perbaikan. Tidak mengubah sumber.
 const auditUI=(()=>{
- let access={folders:[],github:false,login:''};
+ let access={folders:[],github:false,login:'',permissions:{}};
+ // mode izin per plugin: ask (selalu tanya), read, low (bawaan), all
+ const mode=t=>access.permissions?.[t.type]||'low';
+ const allowed=(m,step)=>{
+  const level={ask:0,read:1,low:2,all:3}[mode(m.audit.target)];
+  if(step==='fix'?level>=2:level>=3)return true;
+  return confirm(step==='fix'?'Izinkan OnoAI menyusun usulan perbaikan untuk berkas ini?':'Izinkan OnoAI menyimpan berkas hasil perbaikan ke komputer ini?');
+ };
  const load=async()=>{try{access=await api().audit_access()}catch(e){}return access};
  const leaf=p=>String(p).split(/[\\/]/).filter(Boolean).pop()||p;
  const name=t=>t.type==='github'?t.url.replace(/^https?:\/\/github\.com\//,''):t.root||'folder di PC';
@@ -54,6 +61,7 @@ const auditUI=(()=>{
    const p=await call('plan',m.audit.target);
    m.audit.plan=p;m.audit.stage='plan';m.audit.picked=p.files.slice(0,5).map(f=>f.path);
    note(m,'library',`Menemukan ${p.total} berkas kode`,p.structure.slice(0,6).join(', '));
+   if(mode(m.audit.target)==='all'&&m.audit.auto&&m.audit.picked.length)setTimeout(()=>examine(m),0);
    m.text=`### ${p.label}\n\n${p.total} berkas kode. Bahasa: ${p.languages.join(', ')}.\n\n**Struktur**\n\n${p.structure.map(s=>'- '+s).join('\n')}\n\nPilih berkas yang mau diaudit.`;
   });
  }
@@ -126,9 +134,9 @@ const auditUI=(()=>{
   else if(act==='folder'){const f=await api().audit_add_folder();if(f){await load();a.target.root=f;render()}}
   else if(act==='plugins')openSettings('plugins');
   else if(act==='start')examine(m);
-  else if(act==='fix')repair(m,r);
-  else if(act==='full')api().audit_save(leaf(r.path),r.fix.content);
-  else if(act==='patch')api().audit_save(leaf(r.path)+'.patch',r.fix.patch);
+  else if(act==='fix'){if(allowed(m,'fix'))repair(m,r)}
+  else if(act==='full'){if(allowed(m,'save'))api().audit_save(leaf(r.path),r.fix.content)}
+  else if(act==='patch'){if(allowed(m,'save'))api().audit_save(leaf(r.path)+'.patch',r.fix.patch)}
  });
  msgs.addEventListener('change',e=>{
   const t=e.target.closest('[data-au]');if(!t)return;
@@ -140,14 +148,21 @@ const auditUI=(()=>{
 
  // ── mulai dari chat: "audit https://github.com/..." atau "audit folder proyek saya" ──
  function detect(text){
-  const url=text.match(/https?:\/\/github\.com\/[^\s"'<>()]+/)?.[0].replace(/[.,;!?]+$/,'');
-  if(url&&/^\s*((tolong|coba|mohon)\s+)?(audit|review|periksa|cek)\b/i.test(text))return {type:'github',url};
-  if(!url&&/^\s*((tolong|coba|mohon)\s+)?audit\b.*\b(folder|direktori|directory|repo|repository|proyek|project|kode|code)\b/i.test(text))return {type:'local',root:''};
+  const found=text.match(/https?:\/\/github\.com\/[^\s"'<>()]+/)?.[0];
+  const url=found?.replace(/[.,;!?]+$/,'');
+  if(url){
+   // kata perintah boleh sebelum atau sesudah alamat; alamat saja juga ditawari audit (tanpa mulai otomatis)
+   const rest=text.replace(found,' ').trim();
+   if(!rest)return {type:'github',url};
+   const verb=/\b(audit|review|periksa|cek)\b/i.test(rest)&&!/^(apa|bagaimana|gimana|kenapa|mengapa)\b/i.test(rest);
+   if(verb&&rest.length<=200)return {type:'github',url,auto:true};
+  }
+  if(!url&&/^\s*((tolong|coba|mohon)\s+)?audit\b.*\b(folder|direktori|directory|repo|repository|proyek|project|kode|code)\b/i.test(text))return {type:'local',root:'',auto:true};
   return null;
  }
  async function begin(text,target){
   let c=chat();if(!c){c={id:'c'+Date.now(),title:text.slice(0,50),project:project.value,messages:[]};chats.unshift(c);open_(c.id)}
-  const m={role:'assistant',text:'',steps:[],art:[],error:'',audit:{stage:'ask',target,results:[],picked:[]}};
+  const m={role:'assistant',text:'',steps:[],art:[],error:'',audit:{stage:'ask',target,auto:!!target.auto,results:[],picked:[]}};
   c.messages.push({role:'user',text,files:[]},m);input.value='';
   await load();
   // sudah diatur di Plugins: langsung telusuri
@@ -157,7 +172,7 @@ const auditUI=(()=>{
   }
   m.text='Siap mengaudit. Perlu izin akses dulu.';
   save();render();
-  if(target.type==='github'?access.github:target.root){m.text='';scan(m)}
+  if(mode(target)!=='ask'&&(target.type==='github'?access.github:target.root)){m.text='';scan(m)}
  }
  const baseSend=send;
  send=()=>{
@@ -173,29 +188,6 @@ const auditUI=(()=>{
   load().then(render);render();
  };
 
- // ── Settings > Plugins ──
- const basePlugins=PAGES.plugins.render;
- PAGES.plugins.render=async function(box){
-  await basePlugins.call(this,box);
-  await load();
-  if(page!=='plugins'||el('au-plug'))return;
-  box.insertAdjacentHTML('beforeend',`<div id="au-plug"><h4 class="sec">Audit kode</h4>`
-   +row(`<b>GitHub</b><br><span class="muted">${access.github?'Terhubung sebagai '+esc(access.login):'Belum terhubung. Repo publik tetap bisa diaudit.'}</span>`,
-     access.github?'<button id="gh-off">Putuskan</button>':'<a href="https://github.com/settings/personal-access-tokens/new" target="_blank">Buat token</a>')
-   +(access.github?'':row('Token (izin Contents: read-only)<br><small class="muted" id="gh-msg">Disimpan terenkripsi di komputer ini.</small>','<span><input type="password" id="gh-token" autocomplete="off" placeholder="github_pat_…"> <button id="gh-on">Hubungkan</button></span>'))
-   +row('<b>Folder PC</b><br><span class="muted">Hanya folder di daftar ini yang boleh dibaca.</span>','<button id="au-add">Tambah folder</button>')
-   +access.folders.map((f,n)=>row(`<span class="au-path">${esc(f)}</span>`,`<button data-del="${n}">Cabut izin</button>`)).join('')
-   +`<p class="muted">Contoh di chat: <code>audit https://github.com/pemilik/repo</code> atau <code>audit folder proyek</code>.</p></div>`);
-  const again=async()=>{el('au-plug')?.remove();await this.render(box)};
-  if(el('gh-off'))el('gh-off').onclick=async()=>{await api().github_disconnect();again()};
-  if(el('gh-on'))el('gh-on').onclick=async()=>{
-   el('gh-msg').textContent='Memeriksa…';
-   const r=await api().github_connect(el('gh-token').value);
-   if(r.ok)again();else el('gh-msg').textContent=r.error;
-  };
-  el('au-add').onclick=async()=>{if(await api().audit_add_folder())again()};
-  box.querySelectorAll('[data-del]').forEach(x=>x.onclick=async()=>{await api().audit_remove_folder(access.folders[x.dataset.del]);again()});
- };
  addEventListener('pywebviewready',()=>load());
- return {detect};
+ return {detect,load};
 })();
