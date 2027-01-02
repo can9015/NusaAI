@@ -1,0 +1,4 @@
+[
+  {"name": "Qwen Cepat", "model": "qwen3.5:4b-q4_K_M", "size": "3,4 GB"},
+  {"name": "Pencari Dokumen", "model": "bge-m3", "size": "1,2 GB"}
+]

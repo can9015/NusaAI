@@ -38,3 +38,6 @@ body.dark .upd-status.new{background:#123b3b;border-color:#0b6e6e}
 body.dark .upd-status svg{color:#7fd0cc}
 body.dark #updp .upd-foot button.primary{background:#0b6e6e;border-color:#0b6e6e}
 body.dark .upd-readme,body.dark .upd-foot{border-color:#41413d}
+.upd-models{list-style:none;padding:0}
+.upd-models li{padding:5px 0}
+.upd-models .muted{display:block;padding-left:24px;overflow-wrap:anywhere}
