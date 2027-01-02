@@ -1,0 +1,10 @@
+.trace{margin:0 0 10px;color:#6b6b66;font-size:14px;white-space:normal}
+.trace>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.trace>summary::-webkit-details-marker{display:none}
+.trace>summary::after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:rotate(-45deg);transition:transform .15s}
+.trace[open]>summary::after{transform:rotate(45deg)}
+.trace ul{list-style:none;margin:8px 0 0;padding:10px 14px;border:1px solid #e6e6e2;border-radius:12px}
+.trace li{display:flex;gap:10px;align-items:flex-start;padding:4px 0}
+.trace li .uicon{margin-top:3px}
+.trace small{display:block;color:#8a8a85;overflow-wrap:anywhere}
+body.dark .trace ul{border-color:#41413d}
