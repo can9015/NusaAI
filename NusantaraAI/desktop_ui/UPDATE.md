@@ -4,4 +4,5 @@ Minta model 3D lewat chat biasa, lalu OnoAI menulisnya di Blender setelah Anda i
 
 - Tolak, Izinkan sekali, atau Selalu izinkan
 - Screenshot Blender tampil di chat
-- Blender belum terbuka: skrip .py bisa diunduh
+- Selalu izinkan: Blender dibuka otomatis bila belum berjalan
+- Gagal tersambung: penyebabnya ditampilkan

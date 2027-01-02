@@ -30,4 +30,11 @@ def test_prepare_writes_nothing_and_run_is_single_use():
             await box.run(job["job"], get)
 
     asyncio.run(flow())
+
+
+def test_problem_reports_the_reason():
+    async def broken():
+        raise ConnectionError("server mati")
+
+    assert "server mati" in asyncio.run(studio.Studio().problem(broken))
     assert "Lamban_Balak" in studio.HELPERS + studio.house_code("3 model rumah panggung")[0]

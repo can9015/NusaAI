@@ -68,7 +68,7 @@ class AuditRequest(BaseModel):
 
 
 class StudioRequest(BaseModel):
-    action: Literal["prepare", "run"]
+    action: Literal["prepare", "run", "open"]
     value: str = Field(max_length=4000)
     model: str = Field(default="", max_length=120)
 
@@ -246,6 +246,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await agent.connect()
             if request.action == "run":
                 return await studio.run(request.value, agent.get_blender_engine)
+            if request.action == "open":
+                return await studio.open_blender(agent.get_blender_engine)
             return await studio.prepare(request.value, agent.model, agent.get_blender_engine)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
