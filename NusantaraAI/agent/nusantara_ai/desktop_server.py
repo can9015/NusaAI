@@ -17,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 import uvicorn
 
+from .skills.blender import project as blender_project
 from . import websearch
 from .config import Settings
 from .core.agent import UniversalAgentCore
@@ -176,7 +177,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return await file_skill.run(agent.model, request.message, request.images + request.files,
                                         history=request.history)
         # pesan berisi lampiran kode tetap dikerjakan skill Code/Chat seperti semula
-        if request.skill != "blender" and "\n--- File: " not in request.message:
+        if request.skill != "blender" and "\n--- File: " not in request.message \
+                and not blender_project.matches(request.message):
             fmt = file_skill.detect_create(request.message)
             # di mode Code, permintaan file sumber tetap dikerjakan skill Code
             if fmt and (request.skill != "code" or fmt in ("docx", "pdf", "xlsx", "pptx", "svg", "zip")):

@@ -69,7 +69,7 @@ class SkillManager:
                 "read_only": read_only,
             }
         if skill_id == "blender":
-            result = await self.blender.respond(prompt)
+            result = await self.blender.respond(prompt, model)
             result.setdefault("route_reason", route_reason)
             return result
         raise KeyError(f"Skill belum memiliki handler terdaftar: {skill_id}")

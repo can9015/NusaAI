@@ -5,6 +5,7 @@ import asyncio
 from typing import Any
 
 from ...config import Settings
+from . import project
 
 
 class BlenderSkill:
@@ -16,6 +17,7 @@ class BlenderSkill:
         self._engine: Any | None = None
         self._connect_error: str | None = None
         self._lock = asyncio.Lock()
+        self._builder: project.ProjectBuilder | None = None
 
     async def get_engine(self):
         if self._engine is not None and self._engine.connected:
@@ -40,7 +42,12 @@ class BlenderSkill:
             self._connect_error = None
             return candidate
 
-    async def respond(self, prompt: str) -> dict[str, Any]:
+    async def respond(self, prompt: str, model: Any = None) -> dict[str, Any]:
+        if model is not None and project.matches(prompt):
+            if self._builder is None:
+                self._builder = project.ProjectBuilder(self.settings.runtime_dir)
+            answer = await self._builder.handle(prompt, model, self.get_engine)
+            return {"kind": "answer", "answer": answer, "skill": self.skill_id, "source": "blender_project"}
         engine = await self.get_engine()
         result = await engine.chat(prompt)
         result.setdefault("skill", self.skill_id)

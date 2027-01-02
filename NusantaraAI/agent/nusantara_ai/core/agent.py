@@ -8,6 +8,7 @@ from .model import OllamaChatModel
 from .router import CoreRouter
 from ..config import Settings
 from ..skills.manager import SkillManager
+from ..skills.blender import project as blender_project
 
 
 class UniversalAgentCore:
@@ -83,6 +84,8 @@ class UniversalAgentCore:
         if not self.connected:
             raise RuntimeError("Universal Agent belum terhubung ke model. Panggil connect() terlebih dahulu.")
 
+        if blender_project.matches(text):  # perintah proyek selalu ke skill Blender
+            requested_skill = "blender"
         route = self.router.route(text, requested_skill)
         if route.skill_id == "blender":
             history = []

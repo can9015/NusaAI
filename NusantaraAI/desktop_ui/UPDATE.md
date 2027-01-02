@@ -1,7 +1,7 @@
-# Dua bahasa
+# Proyek Blender bertahap
 
-Tampilan bisa Bahasa Indonesia atau English, dan OnoAI mencari sumber dalam dua bahasa.
+OnoAI bisa membangun model dari nol per tahap dan mengingat kemajuannya.
 
-- Settings, halaman Language: pilih bahasa tampilan
-- Jawaban mengikuti bahasa yang Anda pakai di chat
-- Pertanyaan berbahasa Indonesia juga dicari dalam bahasa Inggris
+- Ketik proyek bantuan untuk melihat perintahnya
+- Kode Python ditampilkan dulu, dijalankan setelah Anda setuju
+- Kemajuan proyek tersimpan walau aplikasi ditutup
