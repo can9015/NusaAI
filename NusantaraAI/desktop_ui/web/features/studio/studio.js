@@ -3,9 +3,10 @@
  const note=(m,icon,label,detail='')=>(m.trace||=[]).push({icon,label,detail,t:Date.now()});
  const wants=t=>/blender/i.test(t)&&/\b(buat|buatkan|bangun|bikin|model(kan)? ?3d|3d)\b/i.test(t)
   &&!/^\s*(proyek|audit|bagaimana|gimana|cara|apa|kenapa|how)\b/i.test(t);
- // "buat lagi" tepat setelah sebuah model berarti lanjut di Blender
- const again=t=>chat()?.messages.at(-1)?.studio&&/\b(buat|buatkan|bikin|tambah\w*|lanjut\w*)\b/i.test(t)
-  &&/\b(lagi|berbeda|lain|variasi|sebelah\w*|lanjut\w*)\b/i.test(t)&&!/\b(email|surat|puisi|cerita|patch|teks|gambar)\b/i.test(t);
+ // setelah ada model di chat ini, perintah membuat atau mengubah tetap dikerjakan di Blender
+ const again=t=>chat()?.messages.some(m=>m.studio)&&!/^\s*(bagaimana|gimana|cara|apa|kenapa|mengapa|how|why)\b/i.test(t)
+  &&/\b(buat\w*|bikin\w*|tambah\w*|lanjut\w*|ubah|ganti|edit|pindah\w*|geser|putar|perbesar|perkecil|warnai|animasi\w*|rapikan|perbaiki)\b/i.test(t)
+  &&!/\b(email|surat|puisi|cerita|patch|teks|gambar|aplikasi|file|berkas|error|eror)\b/i.test(t);
  const HOW='### Buka di Blender\n\n1. Tekan **Unduh .py**.\n2. Di Blender, buka tab **Scripting**, klik **Open**, pilih berkasnya.\n3. Klik **Run Script**.\n\nAgar saya bisa menulis langsung: buka Blender, nyalakan server di add-on MCP, lalu tekan **Coba sambungkan**.';
 
  async function work(m,label,job){
@@ -37,16 +38,21 @@
  function execute(m){
   work(m,'Memeriksa scene lalu menulis di Blender…',async alive=>{
    m.studio.stage='run';render();
+   const log=m.studio.log||=[];
    let r;
-   try{r=await call('run',m.studio.job)}catch(e){m.studio.stage='failed';m.text='Gagal membuat model di Blender.';throw e}
+   try{r=await call('run',m.studio.job)}catch(e){log.push(['Gagal menjalankan kode',(e.message||String(e))+'\n\n'+m.studio.code]);m.studio.stage='failed';m.text='Gagal membuat model di Blender.';throw e}
    if(!alive())return;
+   log.push(['Memeriksa isi scene · '+r.scene,r.detail||r.scene]);
+   log.push(['Menjalankan Python di Blender',m.studio.code]);
    if(r.repaired){
+    log.push(['Blender menolak: '+r.error,r.traceback]);
     Object.assign(m.studio,{code:r.code,stage:'ask'});
     note(m,'edit','Memperbaiki kode',r.error);
     m.text='Kode pertama ditolak Blender dan sudah diperbaiki. Perubahan yang gagal sudah dibatalkan.';
     if(m.studio.always)setTimeout(()=>execute(m),0);
     return;
    }
+   log[log.length-1][1]=r.code;
    Object.assign(m.studio,{stage:'done',title:r.title,code:r.code,before:r.before,image:r.image});
    note(m,'search','Memeriksa isi scene',r.scene);
    note(m,'edit','Menulis Python di Blender',r.title);
@@ -84,7 +90,8 @@
   else if(s.stage==='done')row='<div class="bs-row">'+btn('ask',i,'Selalu tanya lagi')+'</div>';
   else if(!s.stage||s.stage==='denied'||s.stage==='failed')row='<div class="bs-row">'+btn('retry',i,'Coba lagi')+'</div>';
   const shot=(s.before?`<details data-k="${i}-before"><summary>Kondisi sebelum dibuat</summary><img src="${esc(s.before)}" alt="Scene sebelum"></details>`:'')+(s.image?`<img src="${esc(s.image)}" alt="Hasil di Blender">`:'');
-  return `<div class="bs">${shot}${s.code?fileCard(s,i):''}${code}${row}</div>`;
+  const steps=(s.log||[]).map(([title,body],n)=>`<details class="bs-step" data-k="${i}-step${n}"><summary>${esc(title)}</summary><pre>${esc(body||'')}</pre></details>`).join('');
+  return `<div class="bs">${steps}${shot}${s.code?fileCard(s,i):''}${s.log?.length?'':code}${row}</div>`;
  }
  const baseHtml=aiHtml;
  aiHtml=(m,i,last)=>m.studio?baseHtml(m,i,last).replace(/<\/div>\s*$/,()=>card(m,i)+'</div>'):baseHtml(m,i,last);

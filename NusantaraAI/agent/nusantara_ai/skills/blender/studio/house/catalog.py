@@ -13,11 +13,16 @@ HOUSE = re.compile(r"rumah panggung|lamban|pesagi|sai ?batin")
 # kata yang tidak menyebut benda baru, sehingga topik diambil dari pesan sebelumnya
 FILLER = set("buat buatkan bikin lagi langsung di ke blender ya model 3d dengan desain yang berbeda beda lain dan "
              "jangan tumpuk ditumpuk object objek sebelumnya sebelah sebelahnya mantap tolong satu 1 2 3 semi "
-             "realistis rea tekstur tektur mcp melalui melalu saja variasi lanjut lanjutkan".split())
+             "realistis rea ukuran besar kecil lebih yg rumah panggung tekstur tektur mcp melalui melalu saja variasi lanjut lanjutkan".split())
+
+
+EDIT = re.compile(r"\b(ubah|ganti|edit|pindah\w*|geser|putar|perbesar|perkecil|warnai|animasi\w*|perbaiki|rapikan)")
 
 
 def is_house(request: str) -> bool:
     now, _, before = request.lower().partition("\n")
+    if EDIT.search(now):
+        return False  # mengubah yang sudah ada ditangani model AI, bukan membuat rumah baru
     if HOUSE.search(now):
         return True
     return set(re.findall(r"\w+", now)) <= FILLER and bool(HOUSE.search(before))
@@ -34,12 +39,20 @@ def house_code(request: str, built: int = 0) -> tuple[str, str] | None:
     if not picked:
         picked = [list(TYPES)[built % 3]]
     asked = next((r for r in ROOFS if re.search(rf"\b{r}\b", now)), "")
+    scale, size = 1.0, ""
+    if re.search(r"\bkecil\b", now):
+        scale, size = 0.75, " kecil"
+    elif re.search(r"\bbesar\b", now):
+        scale, size = 1.3, " besar"
+    elif re.search(r"\bukuran\b", now):
+        scale, size = (1.3, " besar") if built % 2 else (0.75, " kecil")
     code, titles, x = body.CODE + roofs.CODE, [], 0.0
     for i, key in enumerate(picked):
         name, w, d, kolong, material = TYPES[key]
+        w, d, kolong = round(w * scale, 2), round(d * scale, 2), round(kolong * max(scale, 0.9), 2)
         roof = asked or ROOFS[(built + i + (built + i) // 3) % 3]
         code += (f'awal = set(col.objects)\nrumah_panggung("{name}", {w}, {d}, {kolong}, {roof}, {material})\n'
                  f'for o in set(col.objects) - awal:\n    o.location.x += {x + w / 2}\n')
-        titles.append(f"{name.replace('_', ' ')} atap {roof}")
+        titles.append(f"{name.replace('_', ' ')} atap {roof}{size}")
         x += w + 4
     return code, ", ".join(titles)

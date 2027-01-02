@@ -1,8 +1,6 @@
 # Studio Blender
 
-Minta model 3D lewat chat biasa, lalu OnoAI membuatnya di Blender.
-
-- "Buat lagi" membuat desain berbeda di sebelahnya
-- Gambar hasil dirender setelah model jadi
-- Selalu izinkan tidak bertanya lagi
-- Tekstur semi realistis
+- Perintah lanjutan tetap dikerjakan di Blender
+- AI membaca isi scene, lalu bisa menambah, mengubah, atau menganimasikan
+- Kode yang ditolak diperbaiki sampai dua kali
+- Tiap langkah bisa dibuka untuk melihat kode dan errornya
