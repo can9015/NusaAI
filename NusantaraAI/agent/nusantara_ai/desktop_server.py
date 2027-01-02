@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field
 import uvicorn
 
 from .skills.blender import project as blender_project
+from .skills.blender.studio import Studio
 from . import websearch
 from .config import Settings
 from .core.agent import UniversalAgentCore
@@ -64,6 +65,12 @@ class AuditRequest(BaseModel):
     findings: str = Field(default="", max_length=40_000)
     goal: str = Field(default="", max_length=2000)
     model: str = Field(default="", max_length=200, pattern=r"^[\w.\-/:]*$")
+
+
+class StudioRequest(BaseModel):
+    action: Literal["prepare", "run"]
+    value: str = Field(max_length=4000)
+    model: str = Field(default="", max_length=120)
 
 
 class ReadOnlyRequest(BaseModel):
@@ -228,6 +235,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}") from exc
+
+    studio = Studio()
+
+    @app.post("/api/blender/studio")
+    async def blender_studio(request: StudioRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        require_token(authorization)
+        picked = chosen.set(request.model)
+        try:
+            await agent.connect()
+            if request.action == "run":
+                return await studio.run(request.value, agent.get_blender_engine)
+            return await studio.prepare(request.value, agent.model, agent.get_blender_engine)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}") from exc
+        finally:
+            chosen.reset(picked)
 
     @app.post("/api/read-only")
     async def set_read_only(

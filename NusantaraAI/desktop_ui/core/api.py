@@ -22,9 +22,10 @@ def needs_blender(payload):
     text = str(payload.get("message", "")).casefold()
     return bool(store.load()["plugins"].get("blender") and re.search(r"\bblender\b", text)
                 and re.search(r"\b(mcp|live|scene|cube|object|objek|collection|mesh)\b", text))
+from features.studio.api import StudioApi
 
 
-class Api(UpdateApi, FilesApi, RemoveBgApi, AuditApi, PrefsApi, chat_api.Api):
+class Api(UpdateApi, FilesApi, RemoveBgApi, AuditApi, PrefsApi, StudioApi, chat_api.Api):
     def __init__(self, server):
         super().__init__()
         self._server = server

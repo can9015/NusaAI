@@ -1,0 +1,87 @@
+// Studio Blender: permintaan model 3D -> siapkan kode -> izin -> tulis ke Blender -> screenshot.
+(()=>{
+ const note=(m,icon,label,detail='')=>(m.trace||=[]).push({icon,label,detail,t:Date.now()});
+ const wants=t=>/blender/i.test(t)&&/\b(buat|buatkan|bangun|bikin|model(kan)? ?3d|3d)\b/i.test(t)
+  &&!/^\s*(proyek|audit|bagaimana|gimana|cara|apa|kenapa|how)\b/i.test(t);
+ const HOW='### Buka di Blender\n\n1. Tekan **Unduh .py**.\n2. Di Blender, buka tab **Scripting**, klik **Open**, pilih berkasnya.\n3. Klik **Run Script**.\n\nAgar saya bisa menulis langsung: buka Blender, nyalakan server di add-on MCP, lalu tekan **Coba sambungkan**.';
+
+ async function work(m,label,job){
+  if(busy)return;
+  const mine={id:'studio'+Date.now(),chat:chat().id,m,start:Date.now()};
+  busy=true;run=mine;m.error='';m.status=label;render();
+  try{await job(()=>run===mine)}catch(e){if(run===mine){m.error=e.message||String(e);note(m,'close','Gagal',m.error.slice(0,90))}}
+  finally{
+   m.seconds=(m.seconds||0)+Math.max(1,Math.round((Date.now()-mine.start)/1000));
+   if(run===mine){busy=false;run=null}
+   save();render();
+  }
+ }
+ const call=async(action,value)=>{const r=await api().studio_run(action,value);if(!r.ok)throw new Error(r.error);return r};
+
+ function execute(m){
+  work(m,'Menulis langsung di Blender…',async alive=>{
+   m.studio.stage='run';note(m,'edit','Menulis Python di Blender',m.studio.title);render();
+   let r;
+   try{r=await call('run',m.studio.job)}catch(e){m.studio.stage='ask';throw e}
+   if(!alive())return;
+   m.studio.stage='done';m.studio.image=r.image;
+   note(m,'check','Objek dibuat',`${r.objects??'?'} objek di koleksi ONO_Model`);
+   if(r.image)note(m,'library','Mengambil screenshot Blender');
+   m.text=`**${m.studio.title}** sudah dibuat di Blender (${r.objects??'?'} objek). Objek lama tidak dihapus; kubus bawaan hanya disembunyikan. File belum disimpan, tekan **Ctrl+S** bila sudah cocok.`+(r.image?'':'\n\nScreenshot tidak terambil. Lihat langsung di jendela Blender.');
+  });
+ }
+ function prepare(m){
+  work(m,'Menyiapkan skrip…',async alive=>{
+   note(m,'search','Memahami permintaan',m.studio.request.slice(0,90));
+   const r=await call('prepare',m.studio.request);
+   if(!alive())return;
+   Object.assign(m.studio,{job:r.job,title:r.title,code:r.code,stage:r.connected?'ask':'offline'});
+   note(m,'edit',r.template?'Memakai rancangan teruji':'Menulis kode',r.title);
+   note(m,r.connected?'plugin':'close',r.connected?'Blender tersambung (MCP)':'Blender belum tersambung');
+   m.text=r.connected?`Skrip **${r.title}** siap. Izinkan saya menulisnya ke Blender?`:`Skrip **${r.title}** sudah siap, tetapi Blender belum tersambung.\n\n${HOW}`;
+   if(r.connected&&await api().studio_allowed())setTimeout(()=>execute(m),0);
+  });
+ }
+
+ const btn=(act,i,label,cls='')=>`<button type="button" class="${cls}" data-bs="${act}" data-i="${i}">${label}</button>`;
+ function card(m,i){
+  const s=m.studio;
+  if(busy&&run?.m===m)return '';
+  const code=s.code?`<details data-k="${i}-code"><summary>Kode Python (${s.code.split('\n').length} baris)</summary><pre>${esc(s.code)}</pre></details>`:'';
+  let row='';
+  if(s.stage==='ask')row='<b>OnoAI ingin menjalankan Python di Blender</b><div class="bs-row">'+btn('no',i,'Tolak')+btn('always',i,'Selalu izinkan')+btn('once',i,'Izinkan sekali','primary')+'</div>';
+  else if(s.stage==='offline')row='<div class="bs-row">'+btn('save',i,'Unduh .py')+btn('retry',i,'Coba sambungkan','primary')+'</div>';
+  else if(s.stage==='done')row='<div class="bs-row">'+btn('save',i,'Unduh .py')+btn('ask',i,'Selalu tanya lagi')+'</div>';
+  else if(!s.stage||s.stage==='denied')row='<div class="bs-row">'+btn('retry',i,'Coba lagi')+'</div>';
+  const shot=s.image?`<img src="${esc(s.image)}" alt="Screenshot Blender">`:'';
+  return `<div class="bs">${shot}${code}${row}</div>`;
+ }
+ const baseHtml=aiHtml;
+ aiHtml=(m,i,last)=>m.studio?baseHtml(m,i,last).replace(/<\/div>\s*$/,()=>card(m,i)+'</div>'):baseHtml(m,i,last);
+
+ msgs.addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-bs]');if(!b||busy)return;
+  const m=chat()?.messages[+b.dataset.i], s=m?.studio;if(!s)return;
+  const act=b.dataset.bs;
+  if(act==='once')execute(m);
+  else if(act==='always'){await api().studio_allow(true);execute(m)}
+  else if(act==='ask'){await api().studio_allow(false);b.textContent='Akan ditanya lagi'}
+  else if(act==='no'){s.stage='denied';m.text='Ditolak. Tidak ada yang diubah di Blender.';save();render()}
+  else if(act==='retry'){m.trace=[];prepare(m)}
+  else if(act==='save')api().audit_save('model_onoai.py',s.code);
+ });
+
+ const baseSend=send;
+ send=()=>{
+  const text=input.value.trim();
+  if(busy||files.length||!wants(text))return baseSend();
+  let c=chat();if(!c){c={id:'c'+Date.now(),title:text.slice(0,50),project:project.value,messages:[]};chats.unshift(c);open_(c.id)}
+  // "ya model 3d di blender": topiknya ada di pesan sebelumnya
+  const before=c.messages.filter(x=>x.role==='user').slice(-2).map(x=>x.text);
+  const m={role:'assistant',text:'Siap.',steps:[],art:[],error:'',studio:{request:[text,...before.reverse()].join('\n')}};
+  c.messages.push({role:'user',text,files:[]},m);input.value='';
+  prepare(m);
+ };
+ const baseRegen=regen;
+ regen=()=>{const m=chat()?.messages.at(-1);if(!m?.studio)return baseRegen();if(!busy){m.trace=[];prepare(m)}};
+})();
