@@ -41,8 +41,8 @@ class RecallTests(unittest.TestCase):
 
 class WebSearchTests(unittest.TestCase):
     def test_plan_only_when_useful(self):
-        self.assertEqual(websearch.plan("apa itu fotosintesis"), ["wikipedia", "wikipedia_en"])
-        self.assertEqual(websearch.plan("cari di internet solusi error python KeyError"), ["stackoverflow"])
+        self.assertEqual(websearch.plan("apa itu fotosintesis"), ["web"])
+        self.assertEqual(websearch.plan("cari di internet solusi error python KeyError"), ["web", "stackoverflow"])
         for message in ("halo", "apa isi file ini?", "buat fungsi python", "bagaimana proyek saya?"):
             self.assertEqual(websearch.plan(message), [], message)
 

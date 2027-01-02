@@ -97,7 +97,7 @@ def stream(payload):
     message, images, files = _attachments(payload)
     sources, searched = [], False
     if payload.get("web") and not images and not files:
-        sources, searched = yield from _research(message, selected_skill)
+        sources, searched = yield from _research(_topic(message, payload.get("history", [])), selected_skill)
     result = _call(
         "/api/chat",
         {"message": message, "skill": selected_skill, "history": _history(payload),
@@ -120,6 +120,15 @@ def stream(payload):
     for artifact in result.get("artifacts", []):
         yield {"type": "artifact", **artifact}
     yield {"type": "done"}
+
+
+def _topic(message, history):
+    """Pertanyaan lanjutan ("berapa harganya?") digabung dengan pertanyaan sebelumnya."""
+    refer = r"\b(dia|itu|ini|tersebut|mereka)\b"
+    if len(message.split()) > 7 or not re.search(refer + r"|\w{3,}nya\b", message.lower()):
+        return message
+    previous = [h["content"] for h in history if h.get("role") == "user" and h.get("content")]
+    return f"{previous[-1][:200]} {re.sub(refer, ' ', message, flags=re.I)}" if previous else message
 
 
 def _research(message, skill):

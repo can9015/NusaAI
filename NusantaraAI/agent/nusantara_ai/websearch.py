@@ -1,16 +1,19 @@
 """Pencarian di sumber terbuka. Hanya teks pertanyaan yang dikirim, tidak pernah isi lampiran atau memori."""
 from __future__ import annotations
 
+import asyncio
 import html
+import ipaddress
 import os
 import re
+import socket
 
 import httpx
 
 from .skills.file.intent import normalize
 
 LABELS = {"wikipedia": "Wikipedia Indonesia", "wikipedia_en": "Wikipedia Inggris",
-          "stackoverflow": "Stack Overflow", "searxng": "Web (SearXNG)"}
+          "stackoverflow": "Stack Overflow", "web": "Seluruh web", "searxng": "Web (SearXNG)"}
 _HEADERS = {"User-Agent": "NusantaraAI/1.0 (local desktop assistant)"}
 _EXPLICIT = re.compile(r"\b(cari(kan)?|telusuri|browsing|searching|googling)\b.*\b(internet|web|google|sumber|referensi|"
                        r"informasi|info)\b|\b(di internet|di web|sumbernya|referensi|terbaru|terkini|berita)\b")
@@ -20,6 +23,9 @@ _PRIVATE = re.compile(r"\b(saya|aku|kita|kami|kamu|chat|percakapan|file|lampiran
                       r"sebelumnya|ini|(?<!apa )itu|nusaai|nusantaraai)\b")
 # keterangan waktu: "ini" di sini bukan merujuk ke hal pribadi
 _NOW = re.compile(r"\b(saat|hari|minggu|bulan|tahun) ini\b|\bsekarang\b")
+# pertanyaan yang jawabannya bergantung pada informasi di luar model
+_ASK = re.compile(r"\?\s*$|\b(harga|jadwal|cuaca|kurs|skor|hasil|rilis|lowongan|rekomendasi|review|spesifikasi)\b")
+_MAKE = re.compile(r"^\W*(buat|tulis|terjemah|ubah|perbaiki|rapikan|ringkas|halo|hai)")
 _CODE = re.compile(r"\b(kode|code|script|skrip|python|javascript|fungsi|function|error|exception|traceback|bug)\b")
 _FILLER = re.compile(r"\b(tolong|coba|dong|ya|sih|apa itu|apakah|apa|siapa|kapan|di ?mana|mengapa|kenapa|bagaimana|"
                      r"berapa|jelaskan|pengertian|definisi|carikan|cari|telusuri|di internet|di web|informasi|info|"
@@ -38,11 +44,52 @@ def plan(message: str, *, skill: str = "chat") -> list[str]:
     explicit = bool(_EXPLICIT.search(text))
     code = skill == "code" or bool(_CODE.search(text))
     wanted = explicit or (code and bool(re.search(r"\b(error|exception|traceback)\b", text))) or (
-        not code and bool(_FACT.search(text)) and not _PRIVATE.search(_NOW.sub(" ", text)))
+        not code and bool(_FACT.search(text) or (_ASK.search(text) and not _MAKE.search(text))) and not _PRIVATE.search(_NOW.sub(" ", text)))
     if skill == "blender" or not wanted or len(query_from(message)) < 3:
         return []
-    custom = ["searxng"] if os.getenv("NUSA_SEARXNG_URL", "").strip() else []
-    return custom + (["stackoverflow"] if code else ["wikipedia", "wikipedia_en"])
+    main = "searxng" if os.getenv("NUSA_SEARXNG_URL", "").strip() else "web"
+    return [main, "stackoverflow"] if code else [main]
+
+
+def _web(query: str) -> list[tuple]:
+    """Metasearch tanpa kunci API (paket ddgs)."""
+    from ddgs import DDGS
+    return [(i.get("title"), i.get("href"), i.get("body"))
+            for i in DDGS(timeout=8).text(query, region="id-id", max_results=5)]
+
+
+async def _public_only(request: httpx.Request) -> None:
+    """Halaman hasil pencarian tidak boleh mengarah ke komputer atau jaringan lokal."""
+    infos = await asyncio.to_thread(socket.getaddrinfo, request.url.host, None)
+    if not all(ipaddress.ip_address(i[4][0]).is_global for i in infos):
+        raise httpx.RequestError("alamat lokal ditolak", request=request)
+
+
+def passage(page: str, query: str, limit: int = 900) -> str:
+    """Bagian halaman yang paling banyak memuat kata pertanyaan."""
+    page = re.sub(r"(?is)<(script|style|nav|header|footer|svg|noscript)\b.*?</\1>", " ", page)
+    text = _clean(page, 40_000)
+    words = [w for w in query.lower().split() if len(w) > 2]
+    chunks = [text[i:i + limit] for i in range(0, len(text), limit // 2)]
+    best = max(chunks, key=lambda c: sum(min(c.lower().count(w), 3) for w in words), default="")
+    return best if any(w in best.lower() for w in words) else ""
+
+
+async def _read(client: httpx.AsyncClient, item: dict, query: str) -> None:
+    try:
+        async with client.stream("GET", item["url"]) as response:
+            response.raise_for_status()
+            if "html" not in response.headers.get("content-type", ""):
+                return
+            body = b""
+            async for block in response.aiter_bytes():
+                body += block
+                if len(body) > 400_000:
+                    break
+        found = passage(body.decode(response.encoding or "utf-8", "replace"), query)
+        item["snippet"] = found or item["snippet"]
+    except (httpx.HTTPError, OSError, ValueError, LookupError):
+        pass  # cuplikan dari mesin pencari tetap dipakai
 
 
 def _clean(value: str, limit: int = 600) -> str:
@@ -63,7 +110,14 @@ async def search(provider: str, message: str, *, transport: httpx.AsyncBaseTrans
     try:
         async with httpx.AsyncClient(timeout=8.0, headers=_HEADERS, follow_redirects=True,
                                      transport=transport) as client:
-            if provider.startswith("wikipedia"):
+            if provider == "web":
+                try:
+                    found = await asyncio.to_thread(_web, query)
+                except Exception:  # paket pihak ketiga: dibatasi, gagal jaringan, dsb.
+                    found = []
+                if not found:
+                    return await search("wikipedia", message, transport=transport)
+            elif provider.startswith("wikipedia"):
                 host = "https://en.wikipedia.org" if provider.endswith("_en") else "https://id.wikipedia.org"
                 data = await _get(client, host + "/w/api.php", {
                     "action": "query", "format": "json", "generator": "search", "gsrsearch": query,
@@ -82,9 +136,14 @@ async def search(provider: str, message: str, *, transport: httpx.AsyncBaseTrans
                 found = [(i.get("title"), i.get("url"), i.get("content")) for i in data.get("results", [])]
     except (httpx.HTTPError, ValueError, AttributeError):
         return []
-    return [{"title": _clean(title, 120), "url": url, "snippet": _clean(snippet), "provider": provider}
-            for title, url, snippet in found
-            if title and snippet and str(url).startswith(("https://", "http://"))][:3]
+    results = [{"title": _clean(title, 120), "url": url, "snippet": _clean(snippet), "provider": provider}
+               for title, url, snippet in found
+               if title and snippet and str(url).startswith(("https://", "http://"))][:5]
+    if provider in ("web", "searxng"):  # baca isi dua halaman teratas
+        async with httpx.AsyncClient(timeout=6.0, headers=_HEADERS, follow_redirects=True, transport=transport,
+                                     event_hooks={"request": [_public_only]}) as client:
+            await asyncio.gather(*(_read(client, item, query) for item in results[:2]))
+    return results
 
 
 def as_context(sources: list[dict]) -> str:
@@ -94,5 +153,5 @@ def as_context(sources: list[dict]) -> str:
              "Pakai hanya yang relevan, tandai dengan [1], [2]. Bila tidak menjawab pertanyaan, katakan begitu. "
              "Jangan mengarang tautan."]
     for number, item in enumerate(sources[:5], 1):
-        lines.append(f"[{number}] {_clean(item.get('title'), 120)}: {_clean(item.get('snippet'), 450)}")
+        lines.append(f"[{number}] {_clean(item.get('title'), 120)}: {_clean(item.get('snippet'), 900)}")
     return "\n".join(lines)

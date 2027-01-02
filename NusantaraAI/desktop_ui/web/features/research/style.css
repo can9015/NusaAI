@@ -8,3 +8,4 @@ a.src-pill:hover{background:#ecece9}
 @keyframes src-pulse{50%{opacity:.45}}
 body.dark .src-pill{border-color:#444}
 body.dark a.src-pill:hover{background:#2c2c2a}
+img.sicon{width:16px;height:16px;border-radius:3px;vertical-align:-3px;object-fit:contain}
