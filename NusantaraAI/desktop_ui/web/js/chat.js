@@ -9,15 +9,60 @@ const math=t=>t.split(/(`[^`]*`)/).map((x,i)=>i%2&&!/^`\$[^`]*\$`$/.test(x)?x:x.
 function md(t){
  return t.split(/^[ \t]*```/m).map((p,i)=>{
   if(i%2){const n=p.indexOf('\n');return codeUI.html(n<0?'':p.slice(0,n),n<0?p:p.slice(n+1))}
-  return math(p).split(/\n{2,}/).map(b=>{
-   let h=esc(b).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank">$1</a>');
-   const m=h.match(/^(#{1,4}) (.*)$/s); if(m)return `<h${m[1].length+1}>${m[2]}</h${m[1].length+1}>`;
-   if(/^\|/.test(h))return '<table>'+h.split('\n').filter(r=>!/^[|\s:-]+$/.test(r)).map(r=>'<tr>'+r.split('|').slice(1,-1).map(c=>`<td>${c}</td>`).join('')+'</tr>').join('')+'</table>';
-   if(/^([-*]|\d+\.) /.test(h))return (/^\d/.test(h)?'<ol>':'<ul>')+h.split('\n').map(l=>`<li>${l.replace(/^([-*]|\d+\.) /,'')}</li>`).join('')+(/^\d/.test(h)?'</ol>':'</ul>');
-   if(h.startsWith('&#62; '))return `<blockquote>${h.replace(/^&#62; /gm,'')}</blockquote>`;
-   return h?`<p>${h.replace(/\n/g,'<br>')}</p>`:'';
-  }).join('');
+  return mdBlocks(math(p));
  }).join('');
+}
+// teks biasa: kode sebaris dilindungi dari tebal/miring
+const mdInline=t=>esc(t).split(/(`[^`\n]+`)/).map((x,i)=>i%2?`<code>${x.slice(1,-1)}</code>`:x
+ .replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|[^*\w])\*(?![\s*])([^*\n]+?)\*(?![*\w])/g,'$1<i>$2</i>')
+ .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank">$1</a>')).join('');
+const MD_ITEM=/^([ \t]*)([-*•]|\d+[.)])[ \t]+(.*)$/;
+// dibaca per baris, jadi judul, daftar, dan tabel tetap rapi walau tanpa baris kosong
+function mdBlocks(text){
+ const lines=text.split(/\r?\n/), out=[];
+ let i=0,m;
+ const special=l=>/^\s{0,3}#{1,4}\s|^\s*\||^>\s?|^\s*(-{3,}|\*{3,})\s*$/.test(l)||MD_ITEM.test(l);
+ while(i<lines.length){
+  const line=lines[i];
+  if(!line.trim()){i++;continue}
+  if(m=line.match(/^\s{0,3}(#{1,4})\s+(.*)$/)){out.push(`<h${m[1].length+1}>${mdInline(m[2].replace(/\s*#+$/,''))}</h${m[1].length+1}>`);i++}
+  else if(/^\s*(-{3,}|\*{3,})\s*$/.test(line)){out.push('<hr>');i++}
+  else if(/^\s*\|/.test(line)){
+   const rows=[];while(i<lines.length&&/^\s*\|/.test(lines[i]))rows.push(lines[i++].trim());
+   const head=rows.length>1&&/^[|\s:-]+$/.test(rows[1]);
+   out.push('<div class="tbl"><table>'+rows.filter(r=>!/^[|\s:-]+$/.test(r)).map((r,n)=>{
+    const tag=head&&!n?'th':'td';
+    return '<tr>'+r.replace(/^\||\|$/g,'').split('|').map(c=>`<${tag}>${mdInline(c.trim())}</${tag}>`).join('')+'</tr>'}).join('')+'</table></div>');
+  }else if(MD_ITEM.test(line))out.push(mdList(lines,i,(n)=>i=n));
+  else if(/^>\s?/.test(line)){
+   const q=[];while(i<lines.length&&/^>\s?/.test(lines[i]))q.push(lines[i++].replace(/^>\s?/,''));
+   out.push(`<blockquote>${q.map(mdInline).join('<br>')}</blockquote>`);
+  }else{
+   const p=[line];i++;while(i<lines.length&&lines[i].trim()&&!special(lines[i]))p.push(lines[i++]);
+   out.push(`<p>${p.map(mdInline).join('<br>')}</p>`);
+  }
+ }
+ return out.join('');
+}
+function mdList(lines,start,done){
+ const first=lines[start].match(MD_ITEM), base=first[1].length, ordered=/\d/.test(first[2]), items=[];
+ let i=start;
+ while(i<lines.length){
+  const m=lines[i].match(MD_ITEM);
+  if(m&&m[1].length<=base+1){
+   if(/\d/.test(m[2])!==ordered||m[1].length<base)break;
+   items.push({text:[m[3]],sub:''});i++;
+  }else if(m)items.at(-1).sub+=mdList(lines,i,n=>i=n);
+  else if(lines[i].trim()&&/^\s{2,}/.test(lines[i])){items.at(-1).text.push(lines[i].trim());i++}
+  else if(!lines[i].trim()){
+   const next=lines.slice(i+1).find(l=>l.trim())?.match(MD_ITEM);
+   if(!next||(next[1].length<=base+1&&/\d/.test(next[2])!==ordered))break;
+   i++;
+  }else break;
+ }
+ done(i);
+ const num=ordered?parseInt(first[2]):1, tag=ordered?'ol':'ul';
+ return `<${tag}${ordered&&num!==1?` start="${num}"`:''}>${items.map(x=>`<li>${x.text.map(mdInline).join('<br>')}${x.sub}</li>`).join('')}</${tag}>`;
 }
 const isImg=f=>f.type.startsWith('image/')&&f.data;
 const chip=(f,i)=>isImg(f)?`<span class="thumb"><img src="${esc(f.data)}" alt="${esc(f.name)}" title="${esc(f.name)}">${i>=0?`<button title="Hapus" onclick="files.splice(${i},1);chips_()">×</button>`:''}</span>`:`<span class="chip">${f.type.startsWith('image/')&&f.data?`<img src="${esc(f.data)}" alt="">`:icons.file(f.name)} ${esc(f.name)} <span class="muted">${(f.size/1024).toFixed(0)} KB</span>${i>=0?`<button onclick="files.splice(${i},1);chips_()">×</button>`:''}</span>`;

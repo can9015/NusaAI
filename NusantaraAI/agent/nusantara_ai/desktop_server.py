@@ -23,6 +23,7 @@ from .core.agent import UniversalAgentCore
 from .core.context import extra_context
 from . import knowledge
 from .recall import follow_up, recall
+from . import guide
 from .core.model import chosen
 from .skills import audit as audit_skill
 from .skills import file as file_skill
@@ -144,7 +145,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         found, documents, note = ("", [], "") if request.files or request.images else await asyncio.to_thread(
             knowledge.search, topic + " " + request.message, request.knowledge,
             Path(os.getenv("NUSA_RUNTIME_DIR", "").strip() or Path(__file__).parents[1] / "runtime") / "knowledge")
-        context = "\n\n".join(filter(None, (websearch.today_note(), remembered, found,
+        shape = "" if request.files or request.images else guide.instruction(request.message, request.skill)
+        context = "\n\n".join(filter(None, (websearch.today_note(), shape, remembered, found,
                                             websearch.as_context(request.sources))))
         token_ = extra_context.set(context)
         picked = chosen.set(request.model)

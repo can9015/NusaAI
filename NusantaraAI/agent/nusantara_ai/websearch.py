@@ -15,7 +15,8 @@ import httpx
 from .skills.file.intent import normalize
 
 LABELS = {"wikipedia": "Wikipedia Indonesia", "wikipedia_en": "Wikipedia Inggris",
-          "stackoverflow": "Stack Overflow", "web": "Seluruh web", "searxng": "Web (SearXNG)"}
+          "stackoverflow": "Stack Overflow", "web": "Seluruh web", "searxng": "Web (SearXNG)",
+          "diskusi": "Diskusi dan forum", "docs": "Dokumentasi", "images": "Referensi gambar"}
 _HEADERS = {"User-Agent": "NusantaraAI/1.0 (local desktop assistant)"}
 _EXPLICIT = re.compile(r"\b(cari(kan)?|telusuri|browsing|searching|googling)\b.*\b(internet|web|google|sumber|referensi|"
                        r"informasi|info)\b|\b(di internet|di web|sumbernya|referensi|terbaru|terkini|berita)\b")
@@ -47,6 +48,19 @@ _FILLER = re.compile(r"\b(tolong|coba|dong|ya|sih|apa itu|apakah|apa|siapa|kapan
                      r"tentang|buat|presentasi|dokumen|word|pdf|excel|sumbernya|sumber|referensi|yang|itu)\b")
 
 
+_IMAGES = re.compile(r"\b(referensi|contoh|inspirasi)\b.{0,30}\b(gambar|foto|desain|ilustrasi|tampilan)\b|"
+                     r"\b(gambar|foto|ilustrasi|desain)\b.{0,20}\b(referensi|contoh|inspirasi)\b|"
+                     r"\b(cari(kan)?|tampilkan|lihatkan|tunjukkan)\b.{0,15}\b(gambar|foto)\b")
+_DISCUSS = re.compile(r"\b(diskusi|forum|pengalaman|pendapat|kata orang|menurut orang|ulasan|review)\b")
+_DOCS = re.compile(r"\b(dokumentasi|documentation|docs|panduan resmi|referensi resmi)\b")
+_IMAGE_WORDS = re.compile(r"\b(referensi|contoh|inspirasi|gambar|foto|ilustrasi|cari(kan)?|tampilkan|lihatkan|"
+                          r"tunjukkan|saya|aku|untuk|dong|minta|beri(kan)?)\b")
+
+
+def wants_images(message: str) -> bool:
+    return bool(_IMAGES.search(normalize(message)))
+
+
 def query_from(message: str, *, today: date | None = None) -> str:
     """Kata kunci pencarian; email, tautan, dan deretan angka panjang dibuang."""
     text = re.sub(r"\S+@\S+|https?://\S+|\b[\d .-]{8,}\d\b", " ", normalize(message.split("\n--- File:")[0]))
@@ -63,10 +77,12 @@ def plan(message: str, *, skill: str = "chat") -> list[str]:
     code = skill == "code" or bool(_CODE.search(text))
     wanted = explicit or (code and bool(re.search(r"\b(error|exception|traceback)\b", text))) or (
         not code and bool(_FACT.search(text) or (_ASK.search(text) and not _MAKE.search(text))) and not _PRIVATE.search(_NOW.sub(" ", text)))
-    if skill == "blender" or not wanted or len(query_from(message)) < 3:
+    images = ["images"] if wants_images(message) else []
+    extra = [name for name, pattern in (("diskusi", _DISCUSS), ("docs", _DOCS)) if pattern.search(text)]
+    if skill == "blender" or not (wanted or images or extra) or len(query_from(message)) < 3:
         return []
     main = "searxng" if os.getenv("NUSA_SEARXNG_URL", "").strip() else "web"
-    return [main, "stackoverflow"] if code else [main]
+    return [main, *(["stackoverflow"] if code else []), *extra, *images]
 
 
 # DuckDuckGo diblokir di Indonesia, dan mode "auto" mendahulukan ensiklopedia
@@ -141,8 +157,28 @@ async def _get(client: httpx.AsyncClient, url: str, params: dict) -> dict:
     return response.json()
 
 
+async def _images(message: str, transport: httpx.AsyncBaseTransport | None) -> list[dict]:
+    """Gambar berlisensi terbuka dari Openverse; konten dewasa tidak disertakan."""
+    query = " ".join(_IMAGE_WORDS.sub(" ", query_from(message)).split())
+    if not query:
+        return []
+    try:
+        async with httpx.AsyncClient(timeout=8.0, headers=_HEADERS, transport=transport) as client:
+            data = await _get(client, "https://api.openverse.org/v1/images/",
+                              {"q": query, "page_size": 6, "mature": "false"})
+        return [{"title": _clean(i.get("title") or "Gambar", 80), "url": i["foreign_landing_url"],
+                 "thumb": i["thumbnail"], "license": _clean(i.get("license"), 20), "snippet": "", "provider": "images"}
+                for i in data.get("results", [])
+                if str(i.get("thumbnail", "")).startswith("https://")
+                and str(i.get("foreign_landing_url", "")).startswith(("https://", "http://"))][:6]
+    except (httpx.HTTPError, ValueError, AttributeError, KeyError, TypeError):
+        return []
+
+
 async def search(provider: str, message: str, *, transport: httpx.AsyncBaseTransport | None = None) -> list[dict]:
     """Maksimal 3 sumber {title, url, snippet, provider}; kegagalan jaringan menghasilkan daftar kosong."""
+    if provider == "images":
+        return await _images(message, transport)
     query = query_from(message)
     if provider not in LABELS or not query:
         return []
@@ -156,6 +192,9 @@ async def search(provider: str, message: str, *, transport: httpx.AsyncBaseTrans
                     found = []
                 if not found:
                     return await search("wikipedia", message, transport=transport)
+            elif provider in ("diskusi", "docs"):
+                suffix = " forum diskusi" if provider == "diskusi" else " dokumentasi resmi"
+                found = await asyncio.to_thread(_web, query + suffix)
             elif provider.startswith("wikipedia"):
                 host = "https://en.wikipedia.org" if provider.endswith("_en") else "https://id.wikipedia.org"
                 data = await _get(client, host + "/w/api.php", {
@@ -178,7 +217,7 @@ async def search(provider: str, message: str, *, transport: httpx.AsyncBaseTrans
     results = [{"title": _clean(title, 120), "url": url, "snippet": _clean(snippet), "provider": provider}
                for title, url, snippet in found
                if title and snippet and str(url).startswith(("https://", "http://"))][:5]
-    if provider in ("web", "searxng"):  # baca isi dua halaman teratas
+    if provider in ("web", "searxng", "diskusi", "docs"):  # baca isi dua halaman teratas
         async with httpx.AsyncClient(timeout=6.0, headers=_HEADERS, follow_redirects=True, transport=transport,
                                      event_hooks={"request": [_public_only]}) as client:
             await asyncio.gather(*(_read(client, item, query) for item in results[:2]))

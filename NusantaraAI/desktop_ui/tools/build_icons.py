@@ -43,7 +43,9 @@ APP = {"blender": CUBE, "code": CODE, "chat": CHAT, "files": FOLDER, "web": GLOB
        "github": C(6, 5, 2.5) + C(6, 19, 2.5) + C(18, 7, 2.5) + P("M6 7.500v9M18 9.5c0 5-7 4-11 7"),
        "folder": FOLDER + P("M8 14l3 3 5-6"),
        "clipboard": P("M8 5H6v16h12V5h-2M9 3h6v4H9z")}
-SOURCE = {"web": GLOBE, "searxng": SEARCH, "wikipedia": CHAT, "wikipedia_en": CHAT, "stackoverflow": CODE}
+SOURCE = {"images": '<rect x="3" y="5" width="18" height="14" rx="2"/>' + C(9, 10, 1.6) + P("M4 18l5-5 4 4 3-3 4 4"),
+          "diskusi": P("M3 4h13v9H9l-4 3v-3H3zM16 9h5v8h-2v3l-4-3h-5v-2"), "docs": DOC + P("M9 12h7M9 16h7"),
+          "web": GLOBE, "searxng": SEARCH, "wikipedia": CHAT, "wikipedia_en": CHAT, "stackoverflow": CODE}
 # nama: (label, warna, ekstensi)
 FILE = {
  "doc": ("DOC", "#2457c5", "doc docx rtf odt"), "pdf": ("PDF", "#c62828", "pdf"),
