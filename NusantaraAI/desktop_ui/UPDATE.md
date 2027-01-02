@@ -1,8 +1,8 @@
-# Pilih model
+# Jawaban lebih cerdas dan rapi
 
-Model bisa diganti langsung dari bawah kotak chat.
+OnoAI menyesuaikan bentuk jawaban dengan jenis pertanyaan.
 
-- Semua model yang terpasang di Ollama ditampilkan
-- Otomatis memakai model bawaan OnoAI
-- Pilihan diingat, dan berlaku juga untuk audit kode
-- Pengetahuan kini punya ikon di Settings
+- Urutan pengerjaan, perbandingan, atau perbaikan masalah diberi judul yang jelas
+- Pilihan "Lanjut yang mana?" bisa diklik
+- Referensi gambar berlisensi terbuka, serta sumber diskusi dan dokumentasi
+- Judul, daftar, dan tabel tampil lebih rapi

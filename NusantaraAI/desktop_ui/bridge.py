@@ -102,7 +102,8 @@ def stream(payload):
     result = _call(
         "/api/chat",
         {"message": message, "skill": selected_skill, "history": _history(payload),
-         "images": images, "files": files, "memory": payload.get("memory") or [], "sources": sources,
+         "images": images, "files": files, "memory": payload.get("memory") or [],
+         "sources": [s for s in sources if not s.get("thumb")],  # gambar hanya untuk ditampilkan
          "knowledge": store.load().get("knowledge_dir") or "", "model": str(payload.get("model") or "")},
     )
     answer = next(
@@ -137,16 +138,28 @@ def _topic(message, history):
 
 def _research(message, skill):
     """Memberi tahu tampilan sumber mana yang sedang ditelusuri. Gagal mencari tidak menggagalkan jawaban."""
-    sources, searched = [], False
+    groups, searched = [], False
     body = {"message": message[:LIMIT], "skill": skill}
     try:
         for provider in _call("/api/research/plan", body)["providers"]:
             searched = True
             yield {"type": "searching", **provider}
-            sources += _call("/api/research", {**body, "provider": provider["id"]})["sources"]
+            groups.append(_call("/api/research", {**body, "provider": provider["id"]})["sources"])
     except (RuntimeError, KeyError):
         pass
-    return sources[:5], searched
+    return _merge(groups), searched
+
+
+def _merge(groups):
+    """Lima sumber teks bergiliran antar penyedia, ditambah paling banyak enam gambar."""
+    text = [[s for s in g if not s.get("thumb")] for g in groups]
+    picked, seen = [], set()
+    for row in range(max(map(len, text), default=0)):
+        for group in text:
+            if row < len(group) and group[row]["url"] not in seen:
+                seen.add(group[row]["url"])
+                picked.append(group[row])
+    return picked[:5] + [s for g in groups for s in g if s.get("thumb")][:6]
 
 
 def plugins():
