@@ -24,12 +24,11 @@ REVIEW = (
     "Bila tidak ada masalah nyata, tulis setelah baris Peran persis: Tidak ada temuan."
 )
 SUMMARY = (
-    "Anda auditor kode. Pahami dulu tujuan pengguna, lalu dari struktur dan temuan berikut tulis laporan berbahasa "
-    "Indonesia yang menjawab tujuan itu, dengan judul: ### Tujuan audit, ### Keputusan (pilih satu: Layak dipakai, "
-    "Perlu perbaikan dulu, atau Belum bisa diputuskan, beserta alasannya), ### Arsitektur dan alur kerja, "
-    "### Struktur dan nama berkas, ### Yang sudah bagus (jangan diubah), ### Salah atau bug, ### Perlu perbaikan "
-    "(urut prioritas), ### Saran, ### Langkah selanjutnya (instruksi bernomor; perbaikan menunggu persetujuan "
-    "pengguna). Hanya berdasarkan data yang diberikan; bila tidak cukup data, katakan belum diperiksa."
+    "Anda auditor kode. Jawab tujuan pengguna dalam bahasa Indonesia, sangat ringkas, paling banyak 180 kata, "
+    "hanya dengan bagian: ### Keputusan (Layak dipakai, Perlu perbaikan dulu, atau Belum bisa diputuskan, satu "
+    "kalimat alasan), ### Temuan utama (maksimal 5 butir, urut prioritas), ### Jangan diubah (maksimal 3 butir), "
+    "### Langkah selanjutnya (maksimal 3 butir; perbaikan menunggu persetujuan pengguna). Jangan menceritakan "
+    "proses membaca berkas atau mengulang daftar berkas. Hanya berdasarkan data yang diberikan."
 )
 # kata dalam permintaan pengguna -> hal yang diutamakan
 _FOCUS = (
