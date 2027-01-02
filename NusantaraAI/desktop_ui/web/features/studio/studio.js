@@ -3,6 +3,9 @@
  const note=(m,icon,label,detail='')=>(m.trace||=[]).push({icon,label,detail,t:Date.now()});
  const wants=t=>/blender/i.test(t)&&/\b(buat|buatkan|bangun|bikin|model(kan)? ?3d|3d)\b/i.test(t)
   &&!/^\s*(proyek|audit|bagaimana|gimana|cara|apa|kenapa|how)\b/i.test(t);
+ // "buat lagi" tepat setelah sebuah model berarti lanjut di Blender
+ const again=t=>chat()?.messages.at(-1)?.studio&&/\b(buat|buatkan|bikin|tambah\w*|lanjut\w*)\b/i.test(t)
+  &&/\b(lagi|berbeda|lain|variasi|sebelah\w*|lanjut\w*)\b/i.test(t)&&!/\b(email|surat|puisi|cerita|patch|teks|gambar)\b/i.test(t);
  const HOW='### Buka di Blender\n\n1. Tekan **Unduh .py**.\n2. Di Blender, buka tab **Scripting**, klik **Open**, pilih berkasnya.\n3. Klik **Run Script**.\n\nAgar saya bisa menulis langsung: buka Blender, nyalakan server di add-on MCP, lalu tekan **Coba sambungkan**.';
 
  async function work(m,label,job){
@@ -32,15 +35,24 @@
  }
 
  function execute(m){
-  work(m,'Menulis langsung di Blender…',async alive=>{
-   m.studio.stage='run';note(m,'edit','Menulis Python di Blender',m.studio.title);render();
+  work(m,'Memeriksa scene lalu menulis di Blender…',async alive=>{
+   m.studio.stage='run';render();
    let r;
-   try{r=await call('run',m.studio.job)}catch(e){m.studio.stage='ask';throw e}
+   try{r=await call('run',m.studio.job)}catch(e){m.studio.stage='failed';m.text='Gagal membuat model di Blender.';throw e}
    if(!alive())return;
-   m.studio.stage='done';m.studio.image=r.image;
-   note(m,'check','Objek dibuat',`${r.objects??'?'} objek di koleksi ONO_Model`);
-   if(r.image)note(m,'library','Mengambil screenshot Blender');
-   m.text=`**${m.studio.title}** sudah dibuat di Blender (${r.objects??'?'} objek). Objek lama tidak dihapus; kubus bawaan hanya disembunyikan. File belum disimpan, tekan **Ctrl+S** bila sudah cocok.`+(r.image?'':'\n\nScreenshot tidak terambil. Lihat langsung di jendela Blender.');
+   if(r.repaired){
+    Object.assign(m.studio,{code:r.code,stage:'ask'});
+    note(m,'edit','Memperbaiki kode',r.error);
+    m.text='Kode pertama ditolak Blender dan sudah diperbaiki. Perubahan yang gagal sudah dibatalkan.';
+    if(m.studio.always)setTimeout(()=>execute(m),0);
+    return;
+   }
+   Object.assign(m.studio,{stage:'done',title:r.title,code:r.code,before:r.before,image:r.image});
+   note(m,'search','Memeriksa isi scene',r.scene);
+   note(m,'edit','Menulis Python di Blender',r.title);
+   note(m,'check','Objek dibuat',`${r.objects??'?'} objek`);
+   if(r.image)note(m,'library','Merender gambar hasil');
+   m.text=`**${r.title}** sudah dibuat di Blender (${r.objects??'?'} objek), di sebelah objek yang sudah ada. File belum disimpan, tekan **Ctrl+S** bila sudah cocok.`+(r.image?'':'\n\nGambar hasil tidak terambil. Lihat langsung di Blender.');
   });
  }
  function prepare(m){
@@ -67,11 +79,11 @@
   if(busy&&run?.m===m)return '';
   const code=s.code?`<details data-k="${i}-code"><summary>Kode Python (${s.code.split('\n').length} baris)</summary><pre>${esc(s.code)}</pre></details>`:'';
   let row='';
-  if(s.stage==='ask')row='<b>OnoAI ingin menjalankan Python di Blender</b><div class="bs-row">'+btn('no',i,'Tolak')+btn('always',i,'Selalu izinkan')+btn('once',i,'Izinkan sekali','primary')+'</div>';
+  if(s.stage==='ask'&&!s.always)row='<b>OnoAI ingin menjalankan Python di Blender</b><div class="bs-row">'+btn('no',i,'Tolak')+btn('always',i,'Selalu izinkan')+btn('once',i,'Izinkan sekali','primary')+'</div>';
   else if(s.stage==='offline')row='<div class="bs-row">'+(s.always?btn('retry',i,'Coba lagi','primary'):btn('retry',i,'Coba sambungkan')+btn('auto',i,'Selalu izinkan (buka Blender)','primary'))+'</div>';
   else if(s.stage==='done')row='<div class="bs-row">'+btn('ask',i,'Selalu tanya lagi')+'</div>';
-  else if(!s.stage||s.stage==='denied')row='<div class="bs-row">'+btn('retry',i,'Coba lagi')+'</div>';
-  const shot=s.image?`<img src="${esc(s.image)}" alt="Screenshot Blender">`:'';
+  else if(!s.stage||s.stage==='denied'||s.stage==='failed')row='<div class="bs-row">'+btn('retry',i,'Coba lagi')+'</div>';
+  const shot=(s.before?`<details data-k="${i}-before"><summary>Kondisi sebelum dibuat</summary><img src="${esc(s.before)}" alt="Scene sebelum"></details>`:'')+(s.image?`<img src="${esc(s.image)}" alt="Hasil di Blender">`:'');
   return `<div class="bs">${shot}${s.code?fileCard(s,i):''}${code}${row}</div>`;
  }
  const baseHtml=aiHtml;
@@ -93,10 +105,10 @@
  const baseSend=send;
  send=()=>{
   const text=input.value.trim();
-  if(busy||files.length||!wants(text))return baseSend();
+  if(busy||files.length||!(wants(text)||again(text)))return baseSend();
   let c=chat();if(!c){c={id:'c'+Date.now(),title:text.slice(0,50),project:project.value,messages:[]};chats.unshift(c);open_(c.id)}
   // "ya model 3d di blender": topiknya ada di pesan sebelumnya
-  const before=c.messages.filter(x=>x.role==='user').slice(-2).map(x=>x.text);
+  const before=c.messages.filter(x=>x.role==='user').slice(-6).map(x=>x.text);
   const m={role:'assistant',text:'Siap.',steps:[],art:[],error:'',studio:{request:[text,...before.reverse()].join('\n')}};
   c.messages.push({role:'user',text,files:[]},m);input.value='';
   prepare(m);

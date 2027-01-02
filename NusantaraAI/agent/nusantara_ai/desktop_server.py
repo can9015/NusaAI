@@ -245,7 +245,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             await agent.connect()
             if request.action == "run":
-                return await studio.run(request.value, direct)
+                return await studio.run(request.value, direct, agent.model)
             if request.action == "open":
                 return await studio.open_blender(direct)
             return await studio.prepare(request.value, agent.model, direct)
