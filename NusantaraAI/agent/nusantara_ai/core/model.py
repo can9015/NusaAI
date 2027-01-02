@@ -5,7 +5,7 @@ from typing import Any
 
 import httpx
 
-from .context import with_context
+from .context import fit, with_context
 
 
 class ModelConnectionError(RuntimeError):
@@ -102,7 +102,8 @@ class OllamaChatModel:
             self.base_url + "/api/chat",
             json={
                 "model": model or self.model_name,
-                "messages": with_context(messages) if use_context else messages,
+                "messages": fit(with_context(messages) if use_context else messages,
+                                self.num_ctx, num_predict or self.num_predict),
                 "stream": False,
                 "think": False,
                 "options": {

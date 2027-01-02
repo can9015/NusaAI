@@ -1,6 +1,5 @@
-# Gambar di Library jadi thumbnail
+# Jawaban lebih tepat
 
-Gambar di Your library kini tampil sebagai thumbnail.
-
-- Centang di pojok gambar untuk memilih dan menghapus
-- Klik gambar untuk membuka chatnya
+- Pertanyaan berisi "saat ini" atau "hari ini" sekarang ikut dicari di web
+- Percakapan panjang tidak lagi mendorong instruksi awal keluar dari konteks
+- Instructions di Your OnoAI tetap dipakai pada chat panjang

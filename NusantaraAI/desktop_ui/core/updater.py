@@ -77,14 +77,3 @@ def start(sha):
     subprocess.Popen(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden",
                       "-File", str(APP / "installer" / "update.ps1"), "-Sha", sha],
                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-
-
-def start_if_needed():
-    """True bila update otomatis dimulai dan aplikasi harus menutup diri."""
-    if not store.INSTALLED or os.getenv("ONOAI_SKIP_UPDATE") or not store.load()["update_auto"]:
-        return False
-    sha, _ = _latest()
-    if not sha or sha in (_read("version.txt"), _read("failed.txt")):
-        return False
-    start(sha)
-    return True
