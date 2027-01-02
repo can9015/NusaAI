@@ -1,8 +1,8 @@
 .au{margin:10px 0;border:1px solid #e5e5e5;border-radius:14px;padding:12px 14px;white-space:normal}
 .au p{margin:6px 0}
 .au h5{margin:10px 0 2px;font-size:14px}
-.au input{flex:1;min-width:180px;border:1px solid #ddd;border-radius:999px;padding:5px 14px;background:transparent;color:inherit}
-body.dark .au input{border-color:#444}
+.au input[type=password]{flex:1;min-width:180px;border:1px solid #ddd;border-radius:999px;padding:5px 14px;background:transparent;color:inherit}
+body.dark .au input[type=password]{border-color:#444}
 .au-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
 .au-row>span:first-child{flex:1;min-width:140px;overflow-wrap:anywhere}
 .au button{border:1px solid #ddd;border-radius:999px;padding:5px 14px;background:transparent}
@@ -10,5 +10,6 @@ body.dark .au input{border-color:#444}
 .au button:disabled{opacity:.5}
 .au select{max-width:100%}
 .au-files{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:4px;border-top:1px solid #e5e5e5;border-bottom:1px solid #e5e5e5;padding:8px 0;font-size:14px;overflow-wrap:anywhere}
+.au-all{display:flex;align-items:center;gap:6px;margin:8px 0 6px}
 .au-path{overflow-wrap:anywhere}
 body.dark .au,body.dark .au-files,body.dark .au button{border-color:#444}

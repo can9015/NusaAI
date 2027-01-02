@@ -6,7 +6,7 @@ const auditUI=(()=>{
  const allowed=(m,step)=>{
   const level={ask:0,read:1,low:2,all:3}[mode(m.audit.target)];
   if(step==='fix'?level>=2:level>=3)return true;
-  return confirm(step==='fix'?'Izinkan OnoAI menyusun usulan perbaikan untuk berkas ini?':'Izinkan OnoAI menyimpan berkas hasil perbaikan ke komputer ini?');
+  return confirm(step==='fix'?'Izinkan OnoAI menyusun usulan perbaikan? Berkas asli tidak diubah.':'Izinkan OnoAI menyimpan berkas hasil perbaikan ke komputer ini?');
  };
  const load=async()=>{try{access=await api().audit_access()}catch(e){}return access};
  const leaf=p=>String(p).split(/[\\/]/).filter(Boolean).pop()||p;
@@ -18,13 +18,31 @@ const auditUI=(()=>{
  function findingsOf(r){
   return r.checks.map(c=>`- [${c.level}] baris ${c.line}: ${c.message}`).join('\n');
  }
+ const statusOf=r=>r.error?'Gagal diperiksa':r.status||(r.checks.length||r.review?'Perlu perbaikan':'Tidak ada temuan');
+ // bahan kesimpulan dibatasi model: bagi rata, berkas bermasalah didahulukan
+ function digest(results){
+  const rank={'Ada kesalahan':0,'Perlu perbaikan':1,'Gagal diperiksa':2,'Tidak ada temuan':3};
+  const sorted=[...results].sort((x,y)=>rank[statusOf(x)]-rank[statusOf(y)]);
+  const each=Math.max(120,Math.floor(7600/(sorted.length||1)));
+  let text='', used=0;
+  for(const r of sorted){
+   const part=`## ${r.path} [${statusOf(r)}]\n${r.role?'Peran: '+r.role+'\n':''}${findingsOf(r)}\n${r.review||''}`.slice(0,each)+'\n';
+   if(text.length+part.length>7800)break;
+   text+=part;used++;
+  }
+  return used<sorted.length?text+`(${sorted.length-used} berkas lain tidak muat; lihat tabel hasil per berkas)`:text;
+ }
  function report(m){
   const a=m.audit, p=a.plan;
   let t=`### Audit ${p.label}${p.ref?' ('+p.ref+')':''}\n\n${p.total} berkas kode. Bahasa: ${p.languages.join(', ')}.`;
   if(a.summary)t+='\n\n'+a.summary;
+  if(a.results.length)t+='\n\n### Hasil per berkas\n\n| Berkas | Status | Temuan pasti |\n|---|---|---|\n'
+   +a.results.map(r=>`| ${r.path} | ${statusOf(r)} | ${r.checks.length} |`).join('\n');
   for(const r of a.results){
    t+=`\n\n### ${r.path}`;
    if(r.error){t+=`\n\n**Gagal diperiksa:** ${r.error}`;continue}
+   if(r.role)t+=`\n\nFungsi: ${r.role}`;
+   if(r.fixError)t+=`\n\n**Perbaikan gagal dibuat:** ${r.fixError}`;
    t+=`\n\n${r.lines} baris${r.partial?' (hanya bagian awal yang dinilai model)':''}.`;
    t+=r.checks.length?`\n\n**Pemeriksaan pasti**\n\n${findingsOf(r)}`:'\n\n**Pemeriksaan pasti:** tidak ada masalah yang terdeteksi.';
    t+=r.review?`\n\n**Penilaian model (periksa kembali)**\n\n${r.review}`:'\n\n**Penilaian model:** tidak ada temuan.';
@@ -59,7 +77,10 @@ const auditUI=(()=>{
   work(m,'Menelusuri struktur…',async call=>{
    note(m,'search','Menelusuri struktur',name(m.audit.target));
    const p=await call('plan',m.audit.target);
-   m.audit.plan=p;m.audit.stage='plan';m.audit.picked=p.files.slice(0,5).map(f=>f.path);
+   m.audit.plan=p;m.audit.stage='plan';
+   // "audit semua/menyeluruh" langsung mencentang semua berkas
+   const everything=/\b(semua|seluruh|menyeluruh|all)\b/i.test(m.audit.target.hint||'');
+   m.audit.picked=(everything?p.files:p.files.slice(0,5)).map(f=>f.path);
    note(m,'library',`Menemukan ${p.total} berkas kode`,p.structure.slice(0,6).join(', '));
    if(mode(m.audit.target)==='all'&&m.audit.auto&&m.audit.picked.length)setTimeout(()=>examine(m),0);
    m.text=`### ${p.label}\n\n${p.total} berkas kode. Bahasa: ${p.languages.join(', ')}.\n\n**Struktur**\n\n${p.structure.map(s=>'- '+s).join('\n')}\n\nPilih berkas yang mau diaudit.`;
@@ -71,27 +92,42 @@ const auditUI=(()=>{
   a.stage='running';
   a.results=a.results.filter(r=>!r.error); // berkas yang gagal dicoba lagi
   work(m,'Mengaudit…',async call=>{
+   const goal=a.target.hint||'';
    const todo=a.picked.filter(p=>!a.results.some(r=>r.path===p));
    for(const [n,path] of todo.entries()){
     m.status=`Memeriksa ${leaf(path)} (${n+1}/${todo.length})…`;render();
     let r;
-    try{r=await call('file',a.target,path)}
+    try{r=await call('file',a.target,path,'','',goal)}
     catch(e){if(e==='stop')throw e;r={path,lines:0,checks:[],review:'',error:e.message,fixable:false}}
     a.results.push(r);note(m,r.error?'close':'check',`Memeriksa ${path}`,r.error||`${r.checks.length} temuan pasti`);
     report(m);render();
    }
    m.status='Menyusun kesimpulan…';render();
-   const overview=a.plan.structure.join('\n')+'\nBahasa: '+a.plan.languages.join(', ')+'\nDiperiksa: '+a.results.map(r=>r.path).join(', ');
-   const found=a.results.map(r=>`## ${r.path}\n${findingsOf(r)}\n${r.review}${r.error?'gagal diperiksa':''}`).join('\n');
-   a.summary=(await call('summary',a.target,'',overview,found)).answer;
+   const overview=a.plan.structure.join('\n')+'\nBahasa: '+a.plan.languages.join(', ')
+    +`\nDiperiksa ${a.results.length} dari ${a.plan.total} berkas: `+a.results.map(r=>r.path).join(', ');
+   a.summary=(await call('summary',a.target,'',overview,digest(a.results),goal)).answer;
    a.stage='done';note(m,'edit','Menyusun kesimpulan');report(m);
   });
  }
 
  function repair(m,r){
   work(m,`Menyusun perbaikan ${leaf(r.path)}…`,async call=>{
-   r.fix=await call('fix',m.audit.target,r.path,'',findingsOf(r)+'\n'+r.review);
-   note(m,'edit','Menyusun usulan perbaikan',r.path);report(m);
+   await propose(m,r,call);
+  });
+ }
+ async function propose(m,r,call){
+  r.fix=await call('fix',m.audit.target,r.path,'',findingsOf(r)+'\n'+r.review,m.audit.target.hint||'');
+  r.fixError='';note(m,'edit','Menyusun usulan perbaikan',r.path);report(m);
+ }
+ const fixable=a=>a.results.filter(r=>r.fixable&&!r.fix&&!r.error&&(r.checks.length||r.review));
+ // satu persetujuan untuk semua; gagal di satu berkas tidak menghentikan yang lain
+ function repairAll(m){
+  work(m,'Menyusun perbaikan…',async call=>{
+   const todo=fixable(m.audit);
+   for(const [n,r] of todo.entries()){
+    m.status=`Menyusun perbaikan ${leaf(r.path)} (${n+1}/${todo.length})…`;render();
+    try{await propose(m,r,call)}catch(e){if(e==='stop')throw e;r.fixError=e.message;report(m)}
+   }
   });
  }
 
@@ -102,6 +138,9 @@ const auditUI=(()=>{
   if(a.stage==='ask')return connectUI.card(m,i,access);
   if(a.stage==='denied')return '<div class="au muted">Akses ditolak. Tidak ada berkas yang dibaca.</div>';
   if(a.stage==='plan')return `<div class="au"><b>Berkas yang akan diperiksa</b><p class="muted">Diperiksa satu per satu oleh model lokal, jadi makin banyak makin lama.</p>
+   ${a.plan.total>a.plan.files.length?`<p class="muted">Menampilkan ${a.plan.files.length} dari ${a.plan.total} berkas.</p>`:''}
+   ${a.target.type==='github'&&!access.github&&a.picked.length>50?'<p class="muted">Tanpa token, GitHub membatasi 60 permintaan per jam. Hubungkan GitHub dulu untuk berkas sebanyak ini.</p>':''}
+   <label class="au-all"><input type="checkbox" data-au="all" data-i="${i}" ${a.picked.length===a.plan.files.length?'checked':''}> <b>Pilih semua</b> <span class="muted">${a.picked.length} dari ${a.plan.files.length} dipilih</span></label>
    <div class="au-files">${a.plan.files.map(f=>`<label><input type="checkbox" data-au="file" data-i="${i}" value="${esc(f.path)}" ${a.picked.includes(f.path)?'checked':''}> ${esc(f.path)} <span class="muted">${(f.size/1024).toFixed(1)} KB</span></label>`).join('')}</div>
    <div class="au-row">${btn('start',i,`Setujui dan mulai audit (${a.picked.length})`,'primary',a.picked.length?'':'disabled')}</div></div>`;
   if(a.stage==='running')return `<div class="au"><span class="muted">Audit belum selesai.</span><div class="au-row">${btn('start',i,'Lanjutkan','primary')}</div></div>`;
@@ -112,7 +151,8 @@ const auditUI=(()=>{
    if(!bad)return '';
    return `<div class="au-row"><span>${esc(r.path)}</span>${r.fixable?btn('fix',i,'Buat perbaikan','',`data-n="${n}"`):'<span class="muted">terlalu besar untuk ditulis ulang</span>'}</div>`;
   }).join('');
-  return rows?`<div class="au"><b>Perbaikan</b><p class="muted">Hanya usulan. Berkas Anda berubah bila Anda sendiri yang menerapkannya.</p>${rows}</div>`:'';
+  const all=fixable(a).length;
+  return rows?`<div class="au"><b>Perbaikan</b><p class="muted">Hanya usulan. Berkas Anda berubah bila Anda sendiri yang menerapkannya.</p>${rows}${all>1?`<div class="au-row">${btn('fixall',i,`Buat semua perbaikan (${all})`,'primary')}</div>`:''}</div>`:'';
  }
  const baseHtml=aiHtml;
  aiHtml=(m,i,last)=>m.audit?baseHtml(m,i,last).replace(/<\/div>\s*$/,()=>card(m,i)+'</div>'):baseHtml(m,i,last);
@@ -124,6 +164,7 @@ const auditUI=(()=>{
   if(act==='allow'){a.stage='ask';save();render()} // coba lagi: periksa koneksi dan izin dari awal
   else if(act==='start')examine(m);
   else if(act==='fix'){if(allowed(m,'fix'))repair(m,r)}
+  else if(act==='fixall'){if(allowed(m,'fix'))repairAll(m)}
   else if(act==='full'){if(allowed(m,'save'))api().audit_save(leaf(r.path),r.fix.content)}
   else if(act==='patch'){if(allowed(m,'save'))api().audit_save(leaf(r.path)+'.patch',r.fix.patch)}
  });
@@ -131,8 +172,14 @@ const auditUI=(()=>{
   const t=e.target.closest('[data-au]');if(!t)return;
   const a=chat()?.messages[+t.dataset.i]?.audit;if(!a)return;
   if(t.dataset.au==='pick'){a.target.root=t.value;return}
-  if(t.dataset.au!=='file')return;
-  a.picked=t.checked?[...a.picked,t.value]:a.picked.filter(p=>p!==t.value);render();
+  if(t.dataset.au!=='file'&&t.dataset.au!=='all')return;
+  if(t.dataset.au==='all')a.picked=t.checked?a.plan.files.map(f=>f.path):[];
+  else a.picked=t.checked?[...a.picked,t.value]:a.picked.filter(p=>p!==t.value);
+  // daftar digambar ulang: posisi gulir dipertahankan
+  const top=t.closest('.au').querySelector('.au-files').scrollTop;
+  render();
+  const list=msgs.querySelector(`[data-au=all][data-i="${t.dataset.i}"]`)?.closest('.au').querySelector('.au-files');
+  if(list)list.scrollTop=top;
  });
 
  // ── mulai dari chat: konteks ditentukan features/connect/context.js ──
