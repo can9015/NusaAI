@@ -52,3 +52,15 @@ Never commit the real token or put it in `index.html`.
 
 The UI is a client, not a source of execution permissions. All tool access,
 safety checks, and state-changing operations remain in the backend.
+
+## Pengetahuan (dokumen sendiri)
+
+Settings > Pengetahuan > Pilih folder. OnoAI menjawab dari PDF, Word, Excel, PowerPoint, teks, dan kode di folder itu dan menyebut nama berkasnya. Perlu model `bge-m3` (`ollama pull bge-m3`).
+
+## Audit kode
+
+Settings > Plugins: hubungkan GitHub (token, izin Contents: Read-only) atau tambahkan folder PC. Lalu ketik di chat, misalnya `audit https://github.com/pemilik/repo`. Sumber tidak diubah; perbaikan hanya usulan.
+
+## Pilih model
+
+Tombol di sebelah nomor versi menampilkan semua model Ollama yang terpasang. "Otomatis" memakai model bawaan.

@@ -1,0 +1,13 @@
+#mpick{position:relative;flex:none;margin-left:8px}
+#mbtn{display:flex;align-items:center;gap:4px;border:0;background:none;padding:2px 8px;border-radius:8px}
+#mbtn span{max-width:130px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#mbtn svg{width:14px;height:14px;flex:none}
+#mmenu{position:absolute;bottom:calc(100% + 6px);left:0;z-index:20;width:290px;max-width:80vw;max-height:min(320px,55vh);overflow:auto;background:#fff;border:1px solid #ddd;border-radius:14px;padding:6px;box-shadow:0 8px 24px #0002}
+#mmenu[hidden]{display:none}
+#mmenu button{display:flex;gap:8px;width:100%;text-align:left;border:0;background:none;padding:7px 8px;border-radius:8px}
+#mmenu button>span:last-child{min-width:0;overflow-wrap:anywhere}
+#mmenu small{display:block;font-weight:400}
+#mmenu .mtick{width:18px;flex:none}#mmenu .mtick svg{width:18px;height:18px;color:#0b6e6e}
+#mmenu p{margin:6px 8px}
+body.dark #mmenu{background:#2c2c2a;border-color:#444}
+#mpick select[hidden]{display:none!important}

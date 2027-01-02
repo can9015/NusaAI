@@ -22,7 +22,7 @@
  // ikon di menu dialog Settings
  const ICONS={general:'ui:settings',account:'ui:user',onoai:'app:memory',billing:'ui:card',upgrade:'ui:upgrade',appearance:'ui:eye',language:'ui:language',
   notifications:'ui:bell',wellbeing:'ui:heart',privacy:'ui:shield',projects:'ui:folder',library:'ui:library',explore:'ui:explore',
-  capabilities:'ui:apps',plugins:'ui:plugin',code:'app:code',apps:'ui:monitor',help:'ui:help'};
+  capabilities:'ui:apps',plugins:'ui:plugin',knowledge:'ui:book',code:'app:code',apps:'ui:monitor',help:'ui:help'};
  const baseMenu=drawMenu;
  drawMenu=()=>{
   baseMenu();

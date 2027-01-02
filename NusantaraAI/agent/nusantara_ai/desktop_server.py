@@ -23,6 +23,7 @@ from .core.agent import UniversalAgentCore
 from .core.context import extra_context
 from . import knowledge
 from .recall import follow_up, recall
+from .core.model import chosen
 from .skills import audit as audit_skill
 from .skills import file as file_skill
 from .skills import remove_bg
@@ -38,6 +39,7 @@ class ChatRequest(BaseModel):
     memory: list[dict[str, Any]] = Field(default_factory=list, max_length=200)
     sources: list[dict[str, str]] = Field(default_factory=list, max_length=8)
     knowledge: str = Field(default="", max_length=500)
+    model: str = Field(default="", max_length=200, pattern=r"^[\w.\-/:]*$")
 
 
 class ResearchRequest(BaseModel):
@@ -58,6 +60,7 @@ class AuditRequest(BaseModel):
     overview: str = Field(default="", max_length=20_000)
     findings: str = Field(default="", max_length=40_000)
     goal: str = Field(default="", max_length=2000)
+    model: str = Field(default="", max_length=200, pattern=r"^[\w.\-/:]*$")
 
 
 class ReadOnlyRequest(BaseModel):
@@ -144,6 +147,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         context = "\n\n".join(filter(None, (websearch.today_note(), remembered, found,
                                             websearch.as_context(request.sources))))
         token_ = extra_context.set(context)
+        picked = chosen.set(request.model)
         try:
             result = await answer(request)
             if titles and result.get("skill") not in ("remove_bg", "blender"):
@@ -157,6 +161,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}") from exc
         finally:
             extra_context.reset(token_)
+            chosen.reset(picked)
 
     async def answer(request: ChatRequest) -> dict[str, Any]:
         if request.images and not request.files and file_skill.is_background_request(request.message):
@@ -199,6 +204,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if request.action == "plan":
                 return await asyncio.to_thread(audit_skill.plan, request.target)
             await agent.connect()
+            chosen.set(request.model)  # berlaku untuk permintaan ini saja
             if request.action == "file":
                 return await audit_skill.review_file(agent.model, request.target, request.path, request.goal)
             if request.action == "fix":

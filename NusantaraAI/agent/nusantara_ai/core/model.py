@@ -1,11 +1,16 @@
 """Shared asynchronous model access for universal Nusantara AI skills."""
 from __future__ import annotations
 
+from contextvars import ContextVar
 from typing import Any
 
 import httpx
 
 from .context import fit, with_context
+
+
+# model pilihan pengguna untuk permintaan yang sedang berjalan; kosong = bawaan
+chosen: ContextVar[str] = ContextVar("chosen_model", default="")
 
 
 class ModelConnectionError(RuntimeError):
@@ -81,7 +86,7 @@ class OllamaChatModel:
         if self._client is None:
             return []
         try:
-            response = await self._client.post(self.base_url + "/api/show", json={"model": model or self.model_name})
+            response = await self._client.post(self.base_url + "/api/show", json={"model": model or chosen.get() or self.model_name})
             response.raise_for_status()
             return list(response.json().get("capabilities") or [])
         except (httpx.HTTPError, ValueError):
@@ -101,7 +106,7 @@ class OllamaChatModel:
         response = await self._client.post(
             self.base_url + "/api/chat",
             json={
-                "model": model or self.model_name,
+                "model": model or chosen.get() or self.model_name,
                 "messages": fit(with_context(messages) if use_context else messages,
                                 self.num_ctx, num_predict or self.num_predict),
                 "stream": False,

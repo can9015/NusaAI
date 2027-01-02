@@ -12,6 +12,9 @@ class UpdateApi:
     def update_notes(self, sha=""):
         return updater.notes(sha if re.fullmatch(r"[0-9a-f]{40}", str(sha)) else "")
 
+    def model_list(self):
+        return models_gate.catalog()
+
     def model_status(self, sha=""):
         return models_gate.status(sha if re.fullmatch(r"[0-9a-f]{40}", str(sha)) else "")
 
