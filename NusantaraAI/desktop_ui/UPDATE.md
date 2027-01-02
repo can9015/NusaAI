@@ -1,5 +1,5 @@
-# OnoAI tahu tanggal hari ini
+# Pencarian web diperbaiki
 
-- Tanggal hari ini disertakan di setiap jawaban
-- Pertanyaan tentang jabatan, harga, dan hal terbaru dicari dengan tahun berjalan
-- Sumber web didahulukan daripada ingatan model
+- Memakai mesin pencari yang dapat dijangkau dari Indonesia
+- Situs resmi dan media besar didahulukan
+- OnoAI dilarang mengarang produk dan angka

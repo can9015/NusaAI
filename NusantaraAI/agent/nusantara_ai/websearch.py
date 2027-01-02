@@ -7,6 +7,7 @@ import ipaddress
 import os
 import re
 import socket
+import sys
 from datetime import date
 
 import httpx
@@ -68,11 +69,32 @@ def plan(message: str, *, skill: str = "chat") -> list[str]:
     return [main, "stackoverflow"] if code else [main]
 
 
+# DuckDuckGo diblokir di Indonesia, dan mode "auto" mendahulukan ensiklopedia
+_BACKENDS = ("yahoo", "startpage")
+_TRUSTED = (".go.id", ".ac.id", "logammulia.com", "pegadaian.co.id", "antaranews.com", "kompas.com",
+            "detik.com", "tempo.co", "bisnis.com", "kontan.co.id", "docs.python.org", "docs.blender.org")
+
+
+def trusted_first(found: list[tuple]) -> list[tuple]:
+    """Situs resmi dan media besar didahulukan; urutan lainnya tetap."""
+    def rank(item: tuple) -> int:
+        host = httpx.URL(str(item[1] or "")).host
+        return 0 if any(host.endswith(t) if t.startswith(".") else host == t or host.endswith("." + t)
+                        for t in _TRUSTED) else 1
+    return sorted(found, key=rank)
+
+
 def _web(query: str) -> list[tuple]:
-    """Metasearch tanpa kunci API (paket ddgs)."""
+    """Metasearch tanpa kunci API (paket ddgs). Tiap mesin dicoba sampai ada hasil."""
     from ddgs import DDGS
-    return [(i.get("title"), i.get("href"), i.get("body"))
-            for i in DDGS(timeout=8).text(query, region="id-id", max_results=5)]
+    for backend in _BACKENDS:
+        try:
+            rows = DDGS(timeout=8).text(query, region="id-id", max_results=10, backend=backend)
+            if rows:
+                return trusted_first([(i.get("title"), i.get("href"), i.get("body")) for i in rows])
+        except Exception as exc:  # paket pihak ketiga: diblokir, dibatasi, gagal jaringan
+            print(f"pencarian {backend} gagal: {exc}", file=sys.stderr, flush=True)
+    return []
 
 
 async def _public_only(request: httpx.Request) -> None:
