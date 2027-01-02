@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 import os
 import re
 import secrets
@@ -162,6 +163,36 @@ def blender_running() -> bool:
     out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq blender.exe", "/NH"], capture_output=True,
                          text=True, errors="ignore", creationflags=0x08000000).stdout
     return "blender.exe" in out.lower()
+
+
+class Addon:
+    """Bicara langsung ke add-on MCP Blender (JSON diakhiri byte nol), tanpa engine agen dan Memory Brain."""
+
+    def __init__(self, port: int = 9876) -> None:
+        self.port, self.mcp = port, self
+
+    async def call(self, _: str, args: dict[str, Any]) -> dict[str, Any]:
+        async def talk() -> bytes:
+            reader, writer = await asyncio.open_connection("localhost", self.port)
+            try:
+                message = {"type": "execute", "code": args["code"], "strict_json": False}
+                writer.write(json.dumps(message).encode() + b"\0")
+                await writer.drain()
+                data = b""
+                while b"\0" not in data:
+                    chunk = await reader.read(65536)
+                    if not chunk:
+                        raise ConnectionError("add-on Blender menutup sambungan sebelum membalas")
+                    data += chunk
+                return data.split(b"\0")[0]
+            finally:
+                writer.close()
+
+        return json.loads(await asyncio.wait_for(talk(), 120))
+
+
+async def direct() -> Addon:
+    return Addon()
 
 
 class Studio:

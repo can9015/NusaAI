@@ -24,7 +24,7 @@
    note(m,'plugin','Membuka Blender dan menunggu MCP');render();
    const r=await call('open','');
    if(!alive())return;
-   m.studio.stage=r.connected?'ask':'offline';
+   m.studio.stage=r.connected?'ask':'offline';m.studio.always=await api().studio_allowed();
    note(m,r.connected?'check':'close',r.connected?'Blender tersambung (MCP)':'Blender belum tersambung',r.problem);
    m.text=r.connected?`Skrip **${m.studio.title}** siap ditulis ke Blender.`:offline(m.studio.title,r.problem);
    if(r.connected&&await api().studio_allowed())setTimeout(()=>execute(m),0);
@@ -48,6 +48,7 @@
    note(m,'search','Memahami permintaan',m.studio.request.slice(0,90));
    const r=await call('prepare',m.studio.request);
    if(!alive())return;
+   m.studio.always=await api().studio_allowed();
    Object.assign(m.studio,{job:r.job,title:r.title,code:r.code,stage:r.connected?'ask':'offline'});
    note(m,'edit',r.template?'Memakai rancangan teruji':'Menulis kode',r.title);
    note(m,r.connected?'plugin':'close',r.connected?'Blender tersambung (MCP)':'Blender belum tersambung');
@@ -57,17 +58,21 @@
  }
 
  const btn=(act,i,label,cls='')=>`<button type="button" class="${cls}" data-bs="${act}" data-i="${i}">${label}</button>`;
+ const svg=d=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+ const FILE='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M10 13l-2 2 2 2M14 13l2 2-2 2';
+ const DOWN='M12 4v11M7 11l5 5 5-5M5 20h14';
+ const fileCard=(s,i)=>`<div class="bs-file"><span class="bs-ico">${svg(FILE)}</span><span class="bs-name"><b>${esc(s.title)}</b><small>model_onoai.py · ${s.code.split('\n').length} baris</small></span><button type="button" data-bs="save" data-i="${i}" title="Unduh" aria-label="Unduh">${svg(DOWN)}</button></div>`;
  function card(m,i){
   const s=m.studio;
   if(busy&&run?.m===m)return '';
   const code=s.code?`<details data-k="${i}-code"><summary>Kode Python (${s.code.split('\n').length} baris)</summary><pre>${esc(s.code)}</pre></details>`:'';
   let row='';
   if(s.stage==='ask')row='<b>OnoAI ingin menjalankan Python di Blender</b><div class="bs-row">'+btn('no',i,'Tolak')+btn('always',i,'Selalu izinkan')+btn('once',i,'Izinkan sekali','primary')+'</div>';
-  else if(s.stage==='offline')row='<div class="bs-row">'+btn('save',i,'Unduh .py')+btn('retry',i,'Coba sambungkan')+btn('auto',i,'Selalu izinkan (buka Blender)','primary')+'</div>';
-  else if(s.stage==='done')row='<div class="bs-row">'+btn('save',i,'Unduh .py')+btn('ask',i,'Selalu tanya lagi')+'</div>';
+  else if(s.stage==='offline')row='<div class="bs-row">'+(s.always?btn('retry',i,'Coba lagi','primary'):btn('retry',i,'Coba sambungkan')+btn('auto',i,'Selalu izinkan (buka Blender)','primary'))+'</div>';
+  else if(s.stage==='done')row='<div class="bs-row">'+btn('ask',i,'Selalu tanya lagi')+'</div>';
   else if(!s.stage||s.stage==='denied')row='<div class="bs-row">'+btn('retry',i,'Coba lagi')+'</div>';
   const shot=s.image?`<img src="${esc(s.image)}" alt="Screenshot Blender">`:'';
-  return `<div class="bs">${shot}${code}${row}</div>`;
+  return `<div class="bs">${shot}${s.code?fileCard(s,i):''}${code}${row}</div>`;
  }
  const baseHtml=aiHtml;
  aiHtml=(m,i,last)=>m.studio?baseHtml(m,i,last).replace(/<\/div>\s*$/,()=>card(m,i)+'</div>'):baseHtml(m,i,last);
