@@ -74,9 +74,11 @@ def _message(payload):
 
 def _history(payload):
     """Riwayat terakhir, didahului instruksi tetap dari Settings > Your OnoAI."""
-    history = payload.get("history", [])[-6:]
+    history = payload.get("history", [])
     saved = store.load()
     notes = "\n".join(str(saved.get(k) or "").strip()[:1500] for k in ("instructions", "about")).strip()
+    # agent hanya mengambil 6 pesan terakhir, jadi sisakan satu tempat untuk instruksi
+    history = history[-5:] if notes else history[-6:]
     if notes:
         history = [{"role": "user", "content": "Instruksi tetap dan info tentang saya:\n" + notes[:2000]}, *history]
     return history

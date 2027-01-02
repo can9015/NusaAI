@@ -84,7 +84,6 @@
   +toggle('notify_update','Versi baru tersedia','')
   +sec('Di dalam aplikasi')
   +toggle('sound','Bunyi saat balasan selesai','',false)
-  +toggle('update_auto','Pasang update otomatis saat OnoAI dibuka','',false)
   +sec('Email')+'<p class="muted">Notifikasi email, sebutan, komentar, dan artifact yang dibagikan belum tersedia: OnoAI berjalan di komputer Anda tanpa akun online.</p>';
   binds()}};
 

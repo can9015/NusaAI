@@ -18,6 +18,8 @@ _FACT = re.compile(r"^\W*(apa|siapa|kapan|di ?mana|mengapa|kenapa|bagaimana|bera
                    r"\b(apa itu|pengertian|sejarah|definisi|tentang)\b")
 _PRIVATE = re.compile(r"\b(saya|aku|kita|kami|kamu|chat|percakapan|file|lampiran|gambar|proyek|project|tadi|kemarin|"
                       r"sebelumnya|ini|(?<!apa )itu|nusaai|nusantaraai)\b")
+# keterangan waktu: "ini" di sini bukan merujuk ke hal pribadi
+_NOW = re.compile(r"\b(saat|hari|minggu|bulan|tahun) ini\b|\bsekarang\b")
 _CODE = re.compile(r"\b(kode|code|script|skrip|python|javascript|fungsi|function|error|exception|traceback|bug)\b")
 _FILLER = re.compile(r"\b(tolong|coba|dong|ya|sih|apa itu|apakah|apa|siapa|kapan|di ?mana|mengapa|kenapa|bagaimana|"
                      r"berapa|jelaskan|pengertian|definisi|carikan|cari|telusuri|di internet|di web|informasi|info|"
@@ -27,7 +29,7 @@ _FILLER = re.compile(r"\b(tolong|coba|dong|ya|sih|apa itu|apakah|apa|siapa|kapan
 def query_from(message: str) -> str:
     """Kata kunci pencarian; email, tautan, dan deretan angka panjang dibuang."""
     text = re.sub(r"\S+@\S+|https?://\S+|\b[\d .-]{8,}\d\b", " ", normalize(message.split("\n--- File:")[0]))
-    return " ".join(re.sub(r"[^\w\s.+#-]", " ", _FILLER.sub(" ", text)).split()).strip(" .")[:150]
+    return " ".join(re.sub(r"[^\w\s.+#-]", " ", _FILLER.sub(" ", _NOW.sub(" ", text))).split()).strip(" .")[:150]
 
 
 def plan(message: str, *, skill: str = "chat") -> list[str]:
@@ -36,7 +38,7 @@ def plan(message: str, *, skill: str = "chat") -> list[str]:
     explicit = bool(_EXPLICIT.search(text))
     code = skill == "code" or bool(_CODE.search(text))
     wanted = explicit or (code and bool(re.search(r"\b(error|exception|traceback)\b", text))) or (
-        not code and bool(_FACT.search(text)) and not _PRIVATE.search(text))
+        not code and bool(_FACT.search(text)) and not _PRIVATE.search(_NOW.sub(" ", text)))
     if skill == "blender" or not wanted or len(query_from(message)) < 3:
         return []
     custom = ["searxng"] if os.getenv("NUSA_SEARXNG_URL", "").strip() else []
