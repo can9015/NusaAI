@@ -1,4 +1,5 @@
-# Pertanyaan lanjutan tidak lagi melenceng
+# OnoAI tahu tanggal hari ini
 
-- Pertanyaan pendek mengikuti topik chat yang sedang berjalan
-- Jawaban lebih ringkas dan tidak mengarang tautan atau fitur
+- Tanggal hari ini disertakan di setiap jawaban
+- Pertanyaan tentang jabatan, harga, dan hal terbaru dicari dengan tahun berjalan
+- Sumber web didahulukan daripada ingatan model
