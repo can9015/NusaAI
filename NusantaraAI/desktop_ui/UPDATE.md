@@ -1,7 +1,7 @@
-# Proyek Blender bertahap
+# Studio Blender
 
-OnoAI bisa membangun model dari nol per tahap dan mengingat kemajuannya.
+Minta model 3D lewat chat biasa, lalu OnoAI menulisnya di Blender setelah Anda izinkan.
 
-- Ketik proyek bantuan untuk melihat perintahnya
-- Kode Python ditampilkan dulu, dijalankan setelah Anda setuju
-- Kemajuan proyek tersimpan walau aplikasi ditutup
+- Tolak, Izinkan sekali, atau Selalu izinkan
+- Screenshot Blender tampil di chat
+- Blender belum terbuka: skrip .py bisa diunduh

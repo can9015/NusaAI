@@ -1,0 +1,7 @@
+.bs{margin:10px 0;white-space:normal}
+.bs img{max-width:100%;border-radius:12px;border:1px solid #e5e5e5;margin-bottom:8px}
+.bs pre{max-height:260px;overflow:auto;font-size:12px;user-select:text}
+.bs-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:8px}
+.bs button{border:1px solid #ddd;border-radius:999px;padding:5px 14px;background:transparent;color:inherit}
+.bs button.primary{background:#0b6e6e;border-color:#0b6e6e;color:#fff}
+body.dark .bs img,body.dark .bs button{border-color:#444}
