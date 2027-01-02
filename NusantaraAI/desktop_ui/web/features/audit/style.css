@@ -1,5 +1,8 @@
 .au{margin:10px 0;border:1px solid #e5e5e5;border-radius:14px;padding:12px 14px;white-space:normal}
 .au p{margin:6px 0}
+.au h5{margin:10px 0 2px;font-size:14px}
+.au input{flex:1;min-width:180px;border:1px solid #ddd;border-radius:999px;padding:5px 14px;background:transparent;color:inherit}
+body.dark .au input{border-color:#444}
 .au-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
 .au-row>span:first-child{flex:1;min-width:140px;overflow-wrap:anywhere}
 .au button{border:1px solid #ddd;border-radius:999px;padding:5px 14px;background:transparent}

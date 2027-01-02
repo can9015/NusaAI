@@ -1,5 +1,6 @@
 """Audit kode. Folder hanya dibaca bila dipilih pengguna lewat dialog Windows; tidak ada yang diubah."""
 import json
+import secrets
 import urllib.error
 import urllib.request
 from datetime import date
@@ -19,6 +20,8 @@ def _file():
 
 
 MODES = ("ask", "read", "low", "all")
+# izin "sekali": hanya di memori, jadi hilang saat aplikasi ditutup
+_grants: dict[str, tuple[str, str]] = {}
 
 
 def _github(path, token):
@@ -36,9 +39,9 @@ def _folders():
         saved = data.get("permissions") or {}
         return {"folders": list(data.get("folders", [])), "login": str(data.get("login", "")),
                 "since": str(data.get("since", "")),
-                "permissions": {k: saved.get(k) if saved.get(k) in MODES else "low" for k in ("github", "local")}}
+                "permissions": {k: saved.get(k) if saved.get(k) in MODES else "ask" for k in ("github", "local")}}
     except (OSError, ValueError, AttributeError):
-        return {"folders": [], "login": "", "since": "", "permissions": {"github": "low", "local": "low"}}
+        return {"folders": [], "login": "", "since": "", "permissions": {"github": "ask", "local": "ask"}}
 
 
 def _remember(data):
@@ -76,6 +79,14 @@ class AuditApi:
             data["permissions"][plugin] = mode
             _remember(data)
 
+    def audit_grant(self, plugin, key):
+        """Izin sekali untuk satu repo atau satu folder."""
+        if plugin not in ("github", "local") or not str(key):
+            return ""
+        grant = secrets.token_urlsafe(16)
+        _grants[grant] = (plugin, str(key))
+        return grant
+
     def github_repos(self):
         token = vault.load()
         if not token:
@@ -104,7 +115,11 @@ class AuditApi:
     def audit_remove_folder(self, folder):
         data = _folders()
         data["folders"] = [f for f in data["folders"] if f != folder]
+        if not data["folders"]:
+            data["permissions"]["local"] = "ask"
         _remember(data)
+        for grant in [g for g, value in _grants.items() if value == ("local", folder)]:
+            del _grants[grant]
 
     def github_connect(self, token):
         token = str(token or "").strip()
@@ -125,7 +140,11 @@ class AuditApi:
 
     def github_disconnect(self):
         vault.clear()
-        _remember({**_folders(), "login": ""})
+        data = _folders()
+        data["permissions"]["github"] = "ask"
+        _remember({**data, "login": ""})
+        for grant in [g for g, value in _grants.items() if value[0] == "github"]:
+            del _grants[grant]
 
     def audit_run(self, action, target, path="", overview="", findings=""):
         target = dict(target or {})
@@ -135,6 +154,10 @@ class AuditApi:
             clean = {"type": "local", "root": target["root"]}
         else:
             clean = {"type": "github", "url": str(target.get("url", "")), "token": vault.load()}
+        key = clean["root"] if clean["type"] == "local" else clean["url"]
+        if (_folders()["permissions"][clean["type"]] == "ask"
+                and _grants.get(str(target.get("grant", ""))) != (clean["type"], key)):
+            return {"ok": False, "error": "Izin akses belum diberikan atau sudah berakhir."}
         if bridge.MOCK:
             return {"ok": False, "error": "Mode simulasi: audit tidak tersedia."}
         if not self._server.ready.wait(60):

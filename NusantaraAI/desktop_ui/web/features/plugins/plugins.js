@@ -1,8 +1,8 @@
 // Settings > Plugins: satu kartu per plugin. Tombol + bila belum terhubung, panah bila sudah.
 PAGES.plugins=(()=>{
- const MODES=[['ask','Selalu tanya','Tanya sebelum membaca atau membuat perubahan.',''],
+ const MODES=[['ask','Selalu tanya','Tanya sebelum membaca atau membuat perubahan.','Bawaan'],
   ['read','Izinkan alat baca','Baca tanpa bertanya, tanya sebelum menyusun atau menyimpan perbaikan.',''],
-  ['low','Izinkan alat berisiko rendah','Baca dan susun usulan tanpa bertanya, tanya sebelum menyimpan berkas.','Bawaan'],
+  ['low','Izinkan alat berisiko rendah','Baca dan susun usulan tanpa bertanya, tanya sebelum menyimpan berkas.',''],
   ['all','Izinkan semua','Tanpa bertanya. Perintah audit di chat langsung berjalan.','Risiko lebih tinggi']];
  const open=new Set(), perm=new Set();
  let box=null, blender={}, access={folders:[],permissions:{}}, repos=null, message='';
@@ -21,7 +21,7 @@ PAGES.plugins=(()=>{
  }
 
  function permission(plugin){
-  const now=access.permissions?.[plugin]||'low', shown=perm.has(plugin);
+  const now=access.permissions?.[plugin]||'ask', shown=perm.has(plugin);
   return `<div class="pl-perm">${button('perm',`${icons.ui('shield')}<span><b>Izin</b><small class="muted">Kapan OnoAI harus meminta persetujuan</small></span>
     <span class="pl-now">${MODES.find(x=>x[0]===now)[1]}</span>`,`data-id="${plugin}" aria-expanded="${shown}"`,'pl-title')}
    ${shown?`<div class="pl-modes" role="radiogroup">${MODES.map(([id,title,text,tag])=>button('mode',
@@ -104,9 +104,9 @@ PAGES.plugins=(()=>{
    const token=el('gh-token').value;b.disabled=true;el('gh-msg').textContent='Memeriksa…';
    const r=await api().github_connect(token);
    message=r.ok?'':r.error;repos=null;
-   if(r.ok)refresh();else{b.disabled=false;el('gh-msg').textContent=r.error}
+   if(r.ok){connectUI.reset();refresh()}else{b.disabled=false;el('gh-msg').textContent=r.error}
   }
-  else if(act==='gh-off'){await api().github_disconnect();repos=null;message='';refresh()}
+  else if(act==='gh-off'){await api().github_disconnect();connectUI.reset();repos=null;message='';refresh()}
   else if(act==='folder'){if(await api().audit_add_folder())refresh()}
   else if(act==='del'){await api().audit_remove_folder(access.folders[n]);refresh()}
   else if(act==='connect'){b.disabled=true;blender=await api().blender_status();draw()}
