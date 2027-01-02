@@ -73,9 +73,10 @@ class Studio:
             built = 0 if problem else (await self._info(engine_getter)).get("model", 0)
             body, title = house_code(request, built)
         else:
-            body, title = await generate.write(model, request), "model dari permintaan Anda"
+            scene = [] if problem else (await self._info(engine_getter)).get("rinci", [])
+            body, title = await generate.write(model, request, scene), "model dari permintaan Anda"
         code = finish.wrap(HEADER, body)
-        job = self._job(code=code, body=body, title=title, request=request, template=template, repaired=False)
+        job = self._job(code=code, body=body, title=title, request=request, template=template, repairs=0)
         return {"job": job, "title": title, "code": code, "template": template,
                 "connected": not problem, "problem": problem}
 
@@ -88,15 +89,18 @@ class Studio:
         if job["template"]:
             body, job["title"] = house_code(job["request"], info.get("model", 0))
             job["code"] = finish.wrap(HEADER, body)
+        elif not info:
+            raise ValueError("Blender tidak menjawab. Pastikan masih terbuka, lalu tekan Coba lagi.")
         before = await self._shot(engine_getter)
         try:
             reply = await self._send(engine_getter, job["code"])
         except ValueError as exc:
-            if job["template"] or job["repaired"] or model is None:
+            if job["template"] or job["repairs"] >= 2 or model is None:
                 raise ValueError("Blender menolak kode: " + str(exc)) from exc
-            body = await generate.write(model, job["request"], job["body"], str(exc))
-            job.update(body=body, code=finish.wrap(HEADER, body), repaired=True)
-            return {"repaired": True, "code": job["code"], "error": str(exc).strip().splitlines()[-1]}
+            body = await generate.write(model, job["request"], info.get("rinci", []), job["body"], str(exc))
+            job.update(body=body, code=finish.wrap(HEADER, body), repairs=job["repairs"] + 1)
+            return {"repaired": True, "code": job["code"], "error": str(exc).strip().splitlines()[-1],
+                    "traceback": str(exc), "scene": inspect.summary(info)}
         del self.jobs[key]  # jangan sampai dobel di scene
         return {"objects": reply.get("objek"), "title": job["title"], "code": job["code"],
-                "scene": inspect.summary(info), "before": before, "image": await self._shot(engine_getter)}
+                "scene": inspect.summary(info), "detail": "\n".join(info.get("rinci", [])), "before": before, "image": await self._shot(engine_getter)}

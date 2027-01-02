@@ -63,3 +63,9 @@ def test_addon_speaks_null_terminated_json():
             return await Addon(port).call("execute_blender_code", {"code": "result = {}"})
 
     assert asyncio.run(flow())["result"]["objek"] == 7
+
+
+def test_size_request_uses_template_and_edit_does_not():
+    history = "\nbuat rumah panggung di blender"
+    assert is_house("buat lagi dengan ukuran berbeda" + history)
+    assert not is_house("ubah warna atap rumah panggung" + history)
