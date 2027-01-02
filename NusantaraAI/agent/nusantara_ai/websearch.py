@@ -7,6 +7,7 @@ import ipaddress
 import os
 import re
 import socket
+from datetime import date
 
 import httpx
 
@@ -26,16 +27,32 @@ _NOW = re.compile(r"\b(saat|hari|minggu|bulan|tahun) ini\b|\bsekarang\b")
 # pertanyaan yang jawabannya bergantung pada informasi di luar model
 _ASK = re.compile(r"\?\s*$|\b(harga|jadwal|cuaca|kurs|skor|hasil|rilis|lowongan|rekomendasi|review|spesifikasi)\b")
 _MAKE = re.compile(r"^\W*(buat|tulis|terjemah|ubah|perbaiki|rapikan|ringkas|halo|hai)")
+# jawaban yang bisa berubah seiring waktu
+_FRESH = re.compile(r"\b(saat ini|hari ini|tahun ini|sekarang|terbaru|terkini|presiden|menteri|gubernur|ceo|ketua|"
+                    r"harga|kurs|jadwal|juara|versi)\b")
+_MONTHS = ("Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember").split()
+
+
+def today_note(today: date | None = None) -> str:
+    d = today or date.today()
+    return (f"Tanggal hari ini: {d.day} {_MONTHS[d.month - 1]} {d.year}. Pengetahuan bawaanmu bisa sudah usang. "
+            "Untuk jabatan, harga, berita, dan hal yang berubah: ikuti SUMBER WEB yang paling baru, bukan ingatanmu. "
+            "Bila tidak ada sumber yang memastikan keadaan sekarang, katakan belum bisa dipastikan.")
+
+
 _CODE = re.compile(r"\b(kode|code|script|skrip|python|javascript|fungsi|function|error|exception|traceback|bug)\b")
 _FILLER = re.compile(r"\b(tolong|coba|dong|ya|sih|apa itu|apakah|apa|siapa|kapan|di ?mana|mengapa|kenapa|bagaimana|"
                      r"berapa|jelaskan|pengertian|definisi|carikan|cari|telusuri|di internet|di web|informasi|info|"
                      r"tentang|buat|presentasi|dokumen|word|pdf|excel|sumbernya|sumber|referensi|yang|itu)\b")
 
 
-def query_from(message: str) -> str:
+def query_from(message: str, *, today: date | None = None) -> str:
     """Kata kunci pencarian; email, tautan, dan deretan angka panjang dibuang."""
     text = re.sub(r"\S+@\S+|https?://\S+|\b[\d .-]{8,}\d\b", " ", normalize(message.split("\n--- File:")[0]))
-    return " ".join(re.sub(r"[^\w\s.+#-]", " ", _FILLER.sub(" ", _NOW.sub(" ", text))).split()).strip(" .")[:150]
+    query = " ".join(re.sub(r"[^\w\s.+#-]", " ", _FILLER.sub(" ", _NOW.sub(" ", text))).split()).strip(" .")[:140]
+    if query and _FRESH.search(normalize(message)) and not re.search(r"\b(19|20)\d\d\b", query):
+        query += f" {(today or date.today()).year}"
+    return query
 
 
 def plan(message: str, *, skill: str = "chat") -> list[str]:

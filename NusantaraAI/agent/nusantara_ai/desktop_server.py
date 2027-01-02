@@ -121,7 +121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if topic:
             remembered = ("Pesan terakhir adalah pertanyaan lanjutan. Jawab tetap dalam topik pertanyaan "
                           f"sebelumnya: {topic}")
-        context = "\n\n".join(filter(None, (remembered, websearch.as_context(request.sources))))
+        context = "\n\n".join(filter(None, (websearch.today_note(), remembered, websearch.as_context(request.sources))))
         token_ = extra_context.set(context)
         try:
             result = await answer(request)
