@@ -32,22 +32,23 @@ const auditUI=(()=>{
   }
   return used<sorted.length?text+`(${sorted.length-used} berkas lain tidak muat; lihat tabel hasil per berkas)`:text;
  }
+ // laporan ringkas: kesimpulan lalu hanya berkas yang bermasalah
+ const points=r=>[...r.checks.map(c=>`- [${c.level}] baris ${c.line}: ${c.message}`),
+  ...String(r.review||'').split('\n').filter(l=>/^\s*[-*] /.test(l)).map(l=>l.trim()+' (penilaian model)')];
  function report(m){
   const a=m.audit, p=a.plan;
-  let t=`### Audit ${p.label}${p.ref?' ('+p.ref+')':''}\n\n${p.total} berkas kode. Bahasa: ${p.languages.join(', ')}.`;
+  const bad=a.results.filter(r=>r.error||r.fix||r.fixError||points(r).length||r.review);
+  let t=`### Audit ${p.label}\n\n${a.results.length} dari ${p.total} berkas diperiksa, ${bad.length} perlu perhatian.`;
   if(a.summary)t+='\n\n'+a.summary;
-  if(a.results.length)t+='\n\n### Hasil per berkas\n\n| Berkas | Status | Temuan pasti |\n|---|---|---|\n'
-   +a.results.map(r=>`| ${r.path} | ${statusOf(r)} | ${r.checks.length} |`).join('\n');
-  for(const r of a.results){
-   t+=`\n\n### ${r.path}`;
-   if(r.error){t+=`\n\n**Gagal diperiksa:** ${r.error}`;continue}
-   if(r.role)t+=`\n\nFungsi: ${r.role}`;
-   if(r.fixError)t+=`\n\n**Perbaikan gagal dibuat:** ${r.fixError}`;
-   t+=`\n\n${r.lines} baris${r.partial?' (hanya bagian awal yang dinilai model)':''}.`;
-   t+=r.checks.length?`\n\n**Pemeriksaan pasti**\n\n${findingsOf(r)}`:'\n\n**Pemeriksaan pasti:** tidak ada masalah yang terdeteksi.';
-   t+=r.review?`\n\n**Penilaian model (periksa kembali)**\n\n${r.review}`:'\n\n**Penilaian model:** tidak ada temuan.';
-   if(r.fix)t+=`\n\n**Usulan perbaikan (belum diterapkan)**\n\n`+(r.fix.patch?'```diff\n'+r.fix.patch+'```':'Model tidak mengubah apa pun.')
-    +(r.fix.warnings.length?`\n\nPeringatan pada hasil perbaikan:\n\n${findingsOf({checks:r.fix.warnings})}`:'');
+  if(bad.length)t+='\n\n### Temuan per berkas';
+  for(const r of bad){
+   t+=`\n\n**${r.path}**`;
+   if(r.error){t+=`\n\nGagal diperiksa: ${r.error}`;continue}
+   const list=points(r);
+   t+='\n\n'+(list.length?list.slice(0,3).join('\n')+(list.length>3?`\n- ${list.length-3} temuan lain, tanyakan untuk rinciannya`:''):String(r.review).slice(0,300));
+   if(r.fixError)t+=`\n\nPerbaikan gagal dibuat: ${r.fixError}`;
+   if(r.fix)t+='\n\nUsulan perbaikan (belum diterapkan)\n\n'+(r.fix.patch?'```diff\n'+r.fix.patch+'```':'Model tidak mengubah apa pun.')
+    +(r.fix.warnings.length?`\n\nPeringatan:\n\n${findingsOf({checks:r.fix.warnings})}`:'');
   }
   m.text=t;
  }
@@ -81,9 +82,9 @@ const auditUI=(()=>{
    // "audit semua/menyeluruh" langsung mencentang semua berkas
    const everything=/\b(semua|seluruh|menyeluruh|all)\b/i.test(m.audit.target.hint||'');
    m.audit.picked=(everything?p.files:p.files.slice(0,5)).map(f=>f.path);
-   note(m,'library',`Menemukan ${p.total} berkas kode`,p.structure.slice(0,6).join(', '));
+   note(m,'library',`Menemukan ${p.total} berkas kode`);
    if(mode(m.audit.target)==='all'&&m.audit.auto&&m.audit.picked.length)setTimeout(()=>examine(m),0);
-   m.text=`### ${p.label}\n\n${p.total} berkas kode. Bahasa: ${p.languages.join(', ')}.\n\n**Struktur**\n\n${p.structure.map(s=>'- '+s).join('\n')}\n\nPilih berkas yang mau diaudit.`;
+   m.text=`### ${p.label}\n\n${p.total} berkas kode. Bahasa: ${p.languages.join(', ')}.\n\nPilih berkas yang mau diaudit.`;
   });
  }
 
@@ -99,9 +100,10 @@ const auditUI=(()=>{
     let r;
     try{r=await call('file',a.target,path,'','',goal)}
     catch(e){if(e==='stop')throw e;r={path,lines:0,checks:[],review:'',error:e.message,fixable:false}}
-    a.results.push(r);note(m,r.error?'close':'check',`Memeriksa ${path}`,r.error||`${r.checks.length} temuan pasti`);
+    a.results.push(r);if(r.error)note(m,'close',`Gagal memeriksa ${path}`,r.error);
     report(m);render();
    }
+   note(m,'check',`Memeriksa ${a.results.length} berkas`);
    m.status='Menyusun kesimpulan…';render();
    const overview=a.plan.structure.join('\n')+'\nBahasa: '+a.plan.languages.join(', ')
     +`\nDiperiksa ${a.results.length} dari ${a.plan.total} berkas: `+a.results.map(r=>r.path).join(', ');

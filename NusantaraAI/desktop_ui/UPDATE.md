@@ -1,7 +1,5 @@
-# Blok dan salin teks
+# Laporan audit ringkas
 
-Teks pertanyaan dan jawaban sekarang bisa diblok lalu disalin, dan nomor versi tampil lagi.
-
-- Klik-tarik pada percakapan, lalu tekan Ctrl+C
-- Tombol dan menu tidak ikut tersorot
-- Nomor versi di bawah kotak input kembali muncul
+- Kesimpulan pendek: keputusan, temuan utama, yang jangan diubah, langkah berikutnya
+- Hanya berkas bermasalah yang ditampilkan
+- Blok Proses tidak lagi mencatat setiap berkas yang dibaca
