@@ -38,3 +38,19 @@ def test_problem_reports_the_reason():
 
     assert "server mati" in asyncio.run(studio.Studio().problem(broken))
     assert "Lamban_Balak" in studio.HELPERS + studio.house_code("3 model rumah panggung")[0]
+
+
+def test_addon_speaks_null_terminated_json():
+    async def flow():
+        async def serve(reader, writer):
+            assert b'"type": "execute"' in await reader.readuntil(b"\0")
+            writer.write(b'{"status": "ok", "result": {"objek": 7}}\0')
+            await writer.drain()
+            writer.close()
+
+        server = await asyncio.start_server(serve, "localhost", 0)
+        async with server:
+            port = server.sockets[0].getsockname()[1]
+            return await studio.Addon(port).call("execute_blender_code", {"code": "result = {}"})
+
+    assert asyncio.run(flow())["result"]["objek"] == 7
