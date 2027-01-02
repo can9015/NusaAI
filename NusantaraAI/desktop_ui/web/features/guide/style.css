@@ -1,6 +1,6 @@
 .ai h2,.ai h3,.ai h4,.ai h5{line-height:1.35;margin:20px 0 8px;font-weight:600}
 .ai h2{font-size:1.3em}.ai h3{font-size:1.17em}.ai h4{font-size:1.06em}.ai h5{font-size:1em}
-.ai>h2:first-child,.ai>h3:first-child,.ai>h4:first-child{margin-top:4px}
+.mdx>h2:first-child,.mdx>h3:first-child,.mdx>h4:first-child{margin-top:4px}
 .ai p{margin:8px 0}
 .ai ul,.ai ol{margin:8px 0;padding-left:24px}.ai li{margin:4px 0}.ai li>ul,.ai li>ol{margin:4px 0}
 .ai hr{border:0;border-top:1px solid #e5e5e5;margin:16px 0}

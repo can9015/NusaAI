@@ -149,7 +149,7 @@
  const basePanel=panel;
  panel=(t,html)=>{
   clearTimeout(timer);basePanel(t,html);
-  if(on('auto_dismiss')&&BRIEF.includes(t))timer=setTimeout(()=>{if(side.querySelector('h3')?.textContent===t)side.style.display='none'},8000);
+  if(on('auto_dismiss')&&BRIEF.includes(t))timer=setTimeout(()=>{if([t,i18n.tr(t)].includes(side.querySelector('h3')?.textContent))side.style.display='none'},8000);
  };
 
  addEventListener('keydown',e=>{

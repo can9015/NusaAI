@@ -1,8 +1,7 @@
-# Jawaban lebih cerdas dan rapi
+# Dua bahasa
 
-OnoAI menyesuaikan bentuk jawaban dengan jenis pertanyaan.
+Tampilan bisa Bahasa Indonesia atau English, dan OnoAI mencari sumber dalam dua bahasa.
 
-- Urutan pengerjaan, perbandingan, atau perbaikan masalah diberi judul yang jelas
-- Pilihan "Lanjut yang mana?" bisa diklik
-- Referensi gambar berlisensi terbuka, serta sumber diskusi dan dokumentasi
-- Judul, daftar, dan tabel tampil lebih rapi
+- Settings, halaman Language: pilih bahasa tampilan
+- Jawaban mengikuti bahasa yang Anda pakai di chat
+- Pertanyaan berbahasa Indonesia juga dicari dalam bahasa Inggris

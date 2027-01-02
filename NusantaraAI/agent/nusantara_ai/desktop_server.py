@@ -25,6 +25,7 @@ from . import knowledge
 from .recall import follow_up, recall
 from . import guide
 from .core.model import chosen
+from .lang import is_english
 from .skills import audit as audit_skill
 from .skills import file as file_skill
 from .skills import remove_bg
@@ -145,7 +146,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         found, documents, note = ("", [], "") if request.files or request.images else await asyncio.to_thread(
             knowledge.search, topic + " " + request.message, request.knowledge,
             Path(os.getenv("NUSA_RUNTIME_DIR", "").strip() or Path(__file__).parents[1] / "runtime") / "knowledge")
-        shape = "" if request.files or request.images else guide.instruction(request.message, request.skill)
+        english = is_english(request.message, request.history)
+        shape = "" if request.files or request.images else guide.instruction(request.message, request.skill, english)
+        if english:
+            shape = f"The user writes in English. Write the whole answer in English, including headings. {shape}"
         context = "\n\n".join(filter(None, (websearch.today_note(), shape, remembered, found,
                                             websearch.as_context(request.sources))))
         token_ = extra_context.set(context)
@@ -188,7 +192,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/research")
     async def research(request: ResearchRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
         require_token(authorization)
-        return {"sources": await websearch.search(request.provider, request.message)}
+        english = ""
+        if request.provider in ("global", "stackoverflow", "docs", "images"):
+            with contextlib.suppress(Exception):
+                await agent.connect()
+                english = await websearch.to_english(agent.model, request.message)
+        return {"sources": await websearch.search(request.provider, request.message, english=english)}
 
     @app.post("/api/export")
     async def export(request: ExportRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:

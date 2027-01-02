@@ -71,7 +71,7 @@ function preview(i){const pics=(chat().messages[i-1]?.sent||[]).filter(isImg);re
 function aiHtml(m,i,last){
  const live=busy&&last;
  return `<div class="ai">${m.steps.map(s=>`<details data-k="${i}-${esc(s.id)}"><summary>${esc(s.label)}</summary>${esc(s.body)}</details>`).join('')}
- ${md(m.text)}${live?'':researchUI.done(m)}${m.art.map((a,n)=>a.document!==undefined?docPanel.card(i,n):a.image?`<figure class="result"><img src="${esc(a.image)}" alt="${esc(a.title)}" onclick="docPanel.open(chat().messages[${i}].art[${n}])" title="Buka preview"><button onclick="saveImg(${i},${n})">⬇ Simpan PNG</button></figure>`:`<details><summary>${esc(a.title||'Artifact')}</summary>${esc(a.content)}</details>`).join('')}
+ <div class="mdx">${md(m.text)}</div>${live?'':researchUI.done(m)}${m.art.map((a,n)=>a.document!==undefined?docPanel.card(i,n):a.image?`<figure class="result"><img src="${esc(a.image)}" alt="${esc(a.title)}" onclick="docPanel.open(chat().messages[${i}].art[${n}])" title="Buka preview"><button onclick="saveImg(${i},${n})">⬇ Simpan PNG</button></figure>`:`<details><summary>${esc(a.title||'Artifact')}</summary>${esc(a.content)}</details>`).join('')}
  ${live?preview(i):''}${live?`<div class="muted thinking"><span class="wave"><i></i><i></i><i></i><i></i></span>${esc((m.status||'Berpikir').replace(/…$/,''))} <span id="elapsed"></span></div>`:''}${live&&m.searching?`<div class="searching">${researchUI.live(m)}</div>`:''}
  ${m.error?`<div class="error">${esc(m.error)} <button onclick="regen()">Try again</button></div>`:''}
  ${live?'':`<div class="muted"><button title="Salin balasan" onclick="copyMsg(this,${i})">${icons.ui('copy')} Salin</button><button title="Bacakan" onclick="speak(this,${i})">${speaking===cur+':'+i?icons.ui('stop')+' Berhenti':icons.ui('speak')+' Bacakan'}</button>${last?'<button title="Buat ulang jawaban" onclick="regen()">'+icons.ui('retry')+' Ulangi</button>':''}</div>`}</div>`;
@@ -88,7 +88,7 @@ function render(){
   .map(x=>`<div class="row"><button class="grow" onclick="open_('${x.id}')">${esc(x.title)}</button><button onclick="menu('${x.id}')">⋯</button></div>`).join('');
  if(bottom)box.scrollTop=box.scrollHeight;
 }
-function go_(){document.querySelector('[title=Kembali]').disabled=pos<=0;document.querySelector('[title=Maju]').disabled=pos>=hist.length-1;document.getElementById('go').innerHTML=icons.ui(busy?'stop':'send')}
+function go_(){navback.disabled=pos<=0;navfwd.disabled=pos>=hist.length-1;document.getElementById('go').innerHTML=icons.ui(busy?'stop':'send')}
 function open_(id,nohist){cur=id;if(!nohist){hist=hist.slice(0,pos+1);hist.push(id);pos++}render();input.focus()}
 function go(d){if(hist[pos+d]!==undefined){pos+=d;open_(hist[pos],true)}}
 function panel(t,html){side.style.display='block';side.innerHTML=`<button onclick="side.style.display='none'">×</button><h3>${esc(t)}</h3>${html}`}
@@ -103,7 +103,7 @@ function menu(id){const c=chats.find(x=>x.id===id);
  panel(c.title,'<button id="rn">Rename</button><button id="ex">Export</button><button id="del">Delete</button>');
  rn.onclick=()=>ask('Judul baru',c.title,n=>{if(n){c.title=n;save();render()}});
  ex.onclick=()=>api().export('chat.md',c.messages.map(m=>`## ${m.role}\n\n${m.text}`).join('\n\n'));
- del.onclick=()=>{if(del.textContent==='Delete')return del.textContent='Klik lagi untuk hapus';if(busy&&id===run?.chat)stop();chats=chats.filter(x=>x.id!==id);save();side.style.display='none';open_(cur===id?null:cur)};
+ del.onclick=()=>{if(!del.dataset.armed){del.dataset.armed=1;return del.textContent='Klik lagi untuk hapus'}if(busy&&id===run?.chat)stop();chats=chats.filter(x=>x.id!==id);save();side.style.display='none';open_(cur===id?null:cur)};
 }
 const copy=t=>navigator.clipboard.writeText(t).catch(()=>{const a=document.body.appendChild(document.createElement('textarea'));a.value=t;a.select();document.execCommand('copy');a.remove()});
 function copyMsg(btn,i){copy(chat().messages[i].text).then(()=>{btn.innerHTML=icons.ui('check')+' Disalin';setTimeout(()=>btn.innerHTML=icons.ui('copy')+' Salin',1500)})}
