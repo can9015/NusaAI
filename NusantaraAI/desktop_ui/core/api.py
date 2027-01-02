@@ -23,6 +23,20 @@ def needs_blender(payload):
     return bool(store.load()["plugins"].get("blender") and re.search(r"\bblender\b", text)
                 and re.search(r"\b(mcp|live|scene|cube|object|objek|collection|mesh)\b", text))
 from features.studio.api import StudioApi
+from features.prefs.desktop import download_dir
+import uuid
+from pathlib import Path
+
+def autosave(title, data_url):
+    """Setiap gambar hasil (remove BG dan lainnya) langsung tersimpan di folder unduhan."""
+    try:
+        folder = download_dir() / "OnoAI"
+        folder.mkdir(parents=True, exist_ok=True)
+        name = Path(str(title or "gambar")).stem[:60] or "gambar"
+        kind = data_url[11:data_url.index(";")].replace("jpeg", "jpg")
+        (folder / f"{name}_{uuid.uuid4().hex[:6]}.{kind}").write_bytes(base64.b64decode(data_url.split(",", 1)[1]))
+    except (OSError, ValueError):
+        pass  # gambar tetap tampil di chat
 
 
 class Api(UpdateApi, FilesApi, RemoveBgApi, AuditApi, PrefsApi, StudioApi, chat_api.Api):
@@ -58,6 +72,9 @@ class Api(UpdateApi, FilesApi, RemoveBgApi, AuditApi, PrefsApi, StudioApi, chat_
     def _emit(self, run_id, event):
         if event.get("type") == "error" and "Cannot connect to Blender" in str(event.get("message")):
             event = {"type": "error", "message": "Belum bisa terhubung ke Blender. Buka Blender, jalankan server MCP, lalu Try again."}
+        image = str(event.get("image", ""))
+        if event.get("type") == "artifact" and image.startswith("data:image/"):
+            autosave(event.get("title"), image)
         super()._emit(run_id, event)
 
     def _run(self, run_id, payload, stop):

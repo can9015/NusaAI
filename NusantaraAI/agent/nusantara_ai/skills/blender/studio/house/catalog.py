@@ -19,6 +19,25 @@ FILLER = set("buat buatkan bikin lagi langsung di ke blender ya model 3d dengan 
 EDIT = re.compile(r"\b(ubah|ganti|edit|pindah\w*|geser|putar|perbesar|perkecil|warnai|animasi\w*|perbaiki|rapikan)")
 
 
+GABUNG = '''def gabung(bagian, nama):
+    kelompok = {}
+    for o in sorted(bagian, key=lambda o: o.name):
+        kelompok.setdefault(o.data.materials[0], []).append(o)
+    hasil = []
+    for m, daftar in kelompok.items():
+        titik, sisi = [], []
+        for o in daftar:
+            awal = len(titik)
+            titik += [tuple(v.co) for v in o.data.vertices]
+            sisi += [[awal + i for i in p.vertices] for p in o.data.polygons]
+            data = o.data
+            bpy.data.objects.remove(o, do_unlink=True)
+            bpy.data.meshes.remove(data)
+        hasil.append(mesh(nama + "_" + m.name[4:], titik, sisi, m))
+    return hasil
+'''
+
+
 def is_house(request: str) -> bool:
     now, _, before = request.lower().partition("\n")
     if EDIT.search(now):
@@ -46,13 +65,13 @@ def house_code(request: str, built: int = 0) -> tuple[str, str] | None:
         scale, size = 1.3, " besar"
     elif re.search(r"\bukuran\b", now):
         scale, size = (1.3, " besar") if built % 2 else (0.75, " kecil")
-    code, titles, x = body.CODE + roofs.CODE, [], 0.0
+    code, titles, x = body.CODE + roofs.CODE + GABUNG, [], 0.0
     for i, key in enumerate(picked):
         name, w, d, kolong, material = TYPES[key]
         w, d, kolong = round(w * scale, 2), round(d * scale, 2), round(kolong * max(scale, 0.9), 2)
         roof = asked or ROOFS[(built + i + (built + i) // 3) % 3]
         code += (f'awal = set(col.objects)\nrumah_panggung("{name}", {w}, {d}, {kolong}, {roof}, {material})\n'
-                 f'for o in set(col.objects) - awal:\n    o.location.x += {x + w / 2}\n')
+                 f'for o in gabung(set(col.objects) - awal, "{name}"):\n    o.location.x += {x + w / 2}\n')
         titles.append(f"{name.replace('_', ' ')} atap {roof}{size}")
         x += w + 4
     return code, ", ".join(titles)

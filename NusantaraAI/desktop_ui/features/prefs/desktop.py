@@ -39,6 +39,8 @@ def download_dir():
     chosen = store.load().get("download_dir")
     if chosen and Path(chosen).is_dir():
         return Path(chosen)
+    if os.name == "nt" and Path("F:/Downloads").is_dir():
+        return Path("F:/Downloads")
     if os.name == "nt":
         import winreg
         try:

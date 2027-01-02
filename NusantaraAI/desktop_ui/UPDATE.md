@@ -1,6 +1,7 @@
-# Studio Blender
+# Blender lebih ringan, cahaya dan lingkungan
 
-- Perintah lanjutan tetap dikerjakan di Blender
-- AI membaca isi scene, lalu bisa menambah, mengubah, atau menganimasikan
-- Kode yang ditolak diperbaiki sampai dua kali
-- Tiap langkah bisa dibuka untuk melihat kode dan errornya
+Rumah jauh lebih ringan, dan Anda bisa menambah cahaya serta isi lingkungan.
+
+- Siang, sore, malam
+- Rumput, bunga, pohon, jalan, sungai, hewan, orang, kendaraan
+- Gambar hasil tersimpan di F:\\Downloads\\OnoAI

@@ -26,9 +26,12 @@ async def write(model: Any, request: str, scene: list[str] | None = None, failed
     if error:
         messages += [{"role": "assistant", "content": f"```python\n{failed[-6000:]}\n```"},
                      {"role": "user", "content": f"Blender menolak: {error[-800:]}\nTulis ulang kode yang benar."}]
-    answer = await model.chat(messages, num_predict=4000, temperature=0.15, use_context=False)
-    block = re.search(r"```(?:python)?\s*\n(.*?)```", answer, re.S)
-    errors = check_code(block[1]) if block else ["Model tidak mengembalikan kode lengkap."]
-    if errors:
-        raise ValueError("Kode belum lolos pemeriksaan: " + "; ".join(errors[:3]))
-    return block[1]
+    for _ in range(2):  # model kecil kadang lupa pagar kode
+        answer = await model.chat(messages, num_predict=4000, temperature=0.15, use_context=False)
+        block = re.search(r"```(?:python)?[ \t]*\n(.*?)(?:```|\Z)", answer, re.S)
+        code = block[1] if block else answer.strip()
+        errors = check_code(code) if re.search(r"\b(box|mesh|silinder|bola|bpy)\b", code) else ["Model tidak mengembalikan kode."]
+        if not errors:
+            return code
+        messages.append({"role": "user", "content": "Jawab HANYA satu blok ```python lengkap. Kesalahan: " + errors[0]})
+    raise ValueError("Saya belum bisa menulis kode untuk itu: " + "; ".join(errors[:3]) + ". Sebutkan bendanya lebih rinci.")

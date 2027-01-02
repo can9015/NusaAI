@@ -11,7 +11,7 @@ from .coder import generate
 from .connection import launcher
 from .connection.addon import direct
 from .house.catalog import house_code, is_house
-from .library import materials, primitives
+from .library import environment, materials, primitives
 from .scene import finish, inspect, screenshot
 
 HEADER = primitives.CODE + materials.CODE
@@ -52,11 +52,12 @@ class Studio:
         except Exception:
             return {}
 
-    async def _shot(self, engine_getter: Any) -> str:
+    async def _shot(self, engine_getter: Any, keep: bool = True) -> str:
         try:
             path = Path((await self._send(engine_getter, screenshot.CODE))["path"])
             data = base64.b64encode(path.read_bytes()).decode()
-            path.unlink(missing_ok=True)
+            if not keep:
+                path.unlink(missing_ok=True)
             return "data:image/jpeg;base64," + data
         except Exception:
             return ""  # model tetap jadi walau gambar gagal
@@ -68,15 +69,20 @@ class Studio:
 
     async def prepare(self, request: str, model: Any, engine_getter: Any) -> dict[str, Any]:
         problem = await self.problem(engine_getter)
-        template = is_house(request)
-        if template:
+        extra = environment.plan(request)
+        template = is_house(request) and (not extra or environment.wants_house(request))
+        if extra and not template:
+            body, title = extra
+        elif template:
             built = 0 if problem else (await self._info(engine_getter)).get("model", 0)
             body, title = house_code(request, built)
         else:
             scene = [] if problem else (await self._info(engine_getter)).get("rinci", [])
             body, title = await generate.write(model, request, scene), "model dari permintaan Anda"
-        code = finish.wrap(HEADER, body)
-        job = self._job(code=code, body=body, title=title, request=request, template=template, repairs=0)
+        shift = not (extra and not template)
+        code = finish.wrap(HEADER, body, shift)
+        job = self._job(code=code, body=body, title=title, request=request, template=template, shift=shift,
+                        extra=extra if template else None, repairs=0)
         return {"job": job, "title": title, "code": code, "template": template,
                 "connected": not problem, "problem": problem}
 
@@ -88,17 +94,20 @@ class Studio:
         # nomor desain dihitung ulang di sini: saat prepare, Blender mungkin masih tertutup
         if job["template"]:
             body, job["title"] = house_code(job["request"], info.get("model", 0))
+            if job["extra"]:  # rumah sekaligus lingkungannya
+                body += job["extra"][0]
+                job["title"] += ", " + job["extra"][1]
             job["code"] = finish.wrap(HEADER, body)
         elif not info:
             raise ValueError("Blender tidak menjawab. Pastikan masih terbuka, lalu tekan Coba lagi.")
-        before = await self._shot(engine_getter)
+        before = await self._shot(engine_getter, keep=False)
         try:
             reply = await self._send(engine_getter, job["code"])
         except ValueError as exc:
             if job["template"] or job["repairs"] >= 2 or model is None:
                 raise ValueError("Blender menolak kode: " + str(exc)) from exc
             body = await generate.write(model, job["request"], info.get("rinci", []), job["body"], str(exc))
-            job.update(body=body, code=finish.wrap(HEADER, body), repairs=job["repairs"] + 1)
+            job.update(body=body, code=finish.wrap(HEADER, body, job["shift"]), repairs=job["repairs"] + 1)
             return {"repaired": True, "code": job["code"], "error": str(exc).strip().splitlines()[-1],
                     "traceback": str(exc), "scene": inspect.summary(info)}
         del self.jobs[key]  # jangan sampai dobel di scene
