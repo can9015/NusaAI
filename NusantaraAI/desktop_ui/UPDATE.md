@@ -1,4 +1,5 @@
-# Proses jawaban kini terlihat
+# Blok kode lebih rapi
 
-- Setiap jawaban menampilkan skill dan langkah yang dijalankan
-- Klik untuk melihat sumber, lampiran, dan lamanya proses
+- Judul bahasa di kiri dan ikon salin di kanan
+- Judul tetap terlihat saat kode panjang digulir
+- Berlaku untuk semua bahasa, PowerShell, dan CMD
