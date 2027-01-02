@@ -33,3 +33,6 @@ select{border:0;background:none}
 #drop{position:fixed;inset:12px;border:2px dashed #0b6e6e;background:#eef7f7e6;border-radius:18px;display:none;place-items:center;pointer-events:none}
 #side{width:300px;border-left:1px solid #e5e5e5;padding:14px;overflow:auto;display:none}
 .uicon{width:17px;height:17px;flex:none;vertical-align:-3px}
+
+/* teks percakapan bisa diblok; tombol dan menu tidak ikut tersorot */
+#nav,header,button,summary,#home{user-select:none}
