@@ -1,7 +1,8 @@
-# Blender lebih ringan, cahaya dan lingkungan
+# Animasi, hapus, dan isi desa
 
-Rumah jauh lebih ringan, dan Anda bisa menambah cahaya serta isi lingkungan.
+Model di Blender sekarang bisa digerakkan, dihapus per jenis, dan dilengkapi.
 
-- Siang, sore, malam
-- Rumput, bunga, pohon, jalan, sungai, hewan, orang, kendaraan
-- Gambar hasil tersimpan di F:\\Downloads\\OnoAI
+- Animasikan orang, hewan, kendaraan, dan pohon
+- Kamera keliling
+- Hapus pohon, motor, atau semua model OnoAI
+- Sapi, kambing, sumur, pagar, dan lampu jalan

@@ -5,7 +5,7 @@
   &&!/^\s*(proyek|audit|bagaimana|gimana|cara|apa|kenapa|how)\b/i.test(t);
  // setelah ada model di chat ini, perintah membuat atau mengubah tetap dikerjakan di Blender
  const again=t=>chat()?.messages.some(m=>m.studio)&&!/^\s*(bagaimana|gimana|cara|apa|kenapa|mengapa|how|why)\b/i.test(t)
-  &&/\b(buat\w*|bikin\w*|tambah\w*|lanjut\w*|jadi\w*|siang|malam|ubah|ganti|edit|pindah\w*|geser|putar|perbesar|perkecil|warnai|animasi\w*|rapikan|perbaiki)\b/i.test(t)
+  &&/\b(buat\w*|bikin\w*|tambah\w*|lanjut\w*|jadi\w*|siang|malam|ubah|ganti|edit|pindah\w*|geser|putar|perbesar|perkecil|warnai|animasi\w*|gerakkan|bergerak|berjalan|hapus|hilangkan|buang|putarkan|kamera|rapikan|perbaiki)\b/i.test(t)
   &&!/\b(email|surat|puisi|cerita|patch|teks|gambar|aplikasi|file|berkas|error|eror)\b/i.test(t);
  const HOW='### Buka di Blender\n\n1. Tekan **Unduh .py**.\n2. Di Blender, buka tab **Scripting**, klik **Open**, pilih berkasnya.\n3. Klik **Run Script**.\n\nAgar saya bisa menulis langsung: buka Blender, nyalakan server di add-on MCP, lalu tekan **Coba sambungkan**.';
 
