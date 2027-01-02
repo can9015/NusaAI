@@ -2,7 +2,7 @@
 const auditUI=(()=>{
  let access={folders:[],github:false,login:'',permissions:{}};
  // mode izin per plugin: ask (selalu tanya), read, low (bawaan), all
- const mode=t=>access.permissions?.[t.type]||'low';
+ const mode=t=>access.permissions?.[t.type]||'ask';
  const allowed=(m,step)=>{
   const level={ask:0,read:1,low:2,all:3}[mode(m.audit.target)];
   if(step==='fix'?level>=2:level>=3)return true;
@@ -10,7 +10,7 @@ const auditUI=(()=>{
  };
  const load=async()=>{try{access=await api().audit_access()}catch(e){}return access};
  const leaf=p=>String(p).split(/[\\/]/).filter(Boolean).pop()||p;
- const name=t=>t.type==='github'?t.url.replace(/^https?:\/\/github\.com\//,''):t.root||'folder di PC';
+ const name=t=>t.type==='github'?String(t.url||'').replace(/^https?:\/\/github\.com\//,''):t.root||'folder di PC';
  const btn=(act,i,label,cls='',extra='')=>`<button type="button" class="${cls}" data-au="${act}" data-i="${i}" ${extra}>${label}</button>`;
  const note=(m,icon,label,detail='')=>(m.trace||=[]).push({icon,label,detail,t:Date.now()});
 
@@ -99,13 +99,7 @@ const auditUI=(()=>{
  function card(m,i){
   const a=m.audit;
   if(busy&&run?.m===m)return '';
-  if(a.stage==='ask'){
-   const local=a.target.type==='local';
-   return `<div class="au"><b>Izin akses (hanya baca)</b><p>OnoAI meminta izin membaca ${local?'berkas kode di folder pilihan Anda':'repo GitHub <code>'+esc(name(a.target))+'</code>'}. Tidak ada yang diubah.</p>`
-    +(local?(access.folders.length?`<select data-au="pick" data-i="${i}">${access.folders.map(f=>`<option ${f===a.target.root?'selected':''}>${esc(f)}</option>`).join('')}</select> `:'')+btn('folder',i,'Pilih folder…')
-     :(access.github?'':`<p class="muted">GitHub belum terhubung: hanya repo publik, dengan batas permintaan per jam.</p>`))
-    +`<div class="au-row">${local&&!access.folders.length?'':btn('allow',i,'Izinkan dan telusuri','primary')}${btn('deny',i,'Tolak')}${local?'':btn('plugins',i,'Hubungkan GitHub')}</div></div>`;
-  }
+  if(a.stage==='ask')return connectUI.card(m,i,access);
   if(a.stage==='denied')return '<div class="au muted">Akses ditolak. Tidak ada berkas yang dibaca.</div>';
   if(a.stage==='plan')return `<div class="au"><b>Berkas yang akan diperiksa</b><p class="muted">Diperiksa satu per satu oleh model lokal, jadi makin banyak makin lama.</p>
    <div class="au-files">${a.plan.files.map(f=>`<label><input type="checkbox" data-au="file" data-i="${i}" value="${esc(f.path)}" ${a.picked.includes(f.path)?'checked':''}> ${esc(f.path)} <span class="muted">${(f.size/1024).toFixed(1)} KB</span></label>`).join('')}</div>
@@ -127,12 +121,7 @@ const auditUI=(()=>{
   const b=e.target.closest('button[data-au]');if(!b||busy)return;
   const m=chat()?.messages[+b.dataset.i], a=m?.audit;if(!a)return;
   const r=a.results[+b.dataset.n], act=b.dataset.au;
-  if(act==='allow'){
-   if(a.target.type==='local')a.target.root=b.closest('.au').querySelector('select')?.value||a.target.root||access.folders[0];
-   scan(m);
-  }else if(act==='deny'){a.stage='denied';save();render()}
-  else if(act==='folder'){const f=await api().audit_add_folder();if(f){await load();a.target.root=f;render()}}
-  else if(act==='plugins')openSettings('plugins');
+  if(act==='allow'){a.stage='ask';save();render()} // coba lagi: periksa koneksi dan izin dari awal
   else if(act==='start')examine(m);
   else if(act==='fix'){if(allowed(m,'fix'))repair(m,r)}
   else if(act==='full'){if(allowed(m,'save'))api().audit_save(leaf(r.path),r.fix.content)}
@@ -146,33 +135,25 @@ const auditUI=(()=>{
   a.picked=t.checked?[...a.picked,t.value]:a.picked.filter(p=>p!==t.value);render();
  });
 
- // ── mulai dari chat: "audit https://github.com/..." atau "audit folder proyek saya" ──
- function detect(text){
-  const found=text.match(/https?:\/\/github\.com\/[^\s"'<>()]+/)?.[0];
-  const url=found?.replace(/[.,;!?]+$/,'');
-  if(url){
-   // kata perintah boleh sebelum atau sesudah alamat; alamat saja juga ditawari audit (tanpa mulai otomatis)
-   const rest=text.replace(found,' ').trim();
-   if(!rest)return {type:'github',url};
-   const verb=/\b(audit|review|periksa|cek)\b/i.test(rest)&&!/^(apa|bagaimana|gimana|kenapa|mengapa)\b/i.test(rest);
-   if(verb&&rest.length<=200)return {type:'github',url,auto:true};
+ // ── mulai dari chat: konteks ditentukan features/connect/context.js ──
+ const lastTarget=()=>[...(chat()?.messages||[])].reverse().find(m=>m.audit&&m.audit.target.type!=='ambiguous')?.audit.target;
+ const detect=text=>chatContext.resolve(text,lastTarget());
+ // sudah Selalu diizinkan dan targetnya pasti: langsung telusuri
+ async function proceed(m){
+  const t=m.audit.target;
+  await load();
+  if(t.type!=='ambiguous'&&mode(t)!=='ask'){
+   if(t.type==='github'&&!t.url&&access.github)await connectUI.loadRepos();
+   const value=connectUI.choose(access,t,t.type);
+   if(value){t[t.type==='github'?'url':'root']=value;m.text='';return scan(m)}
   }
-  if(!url&&/^\s*((tolong|coba|mohon)\s+)?audit\b.*\b(folder|direktori|directory|repo|repository|proyek|project|kode|code)\b/i.test(text))return {type:'local',root:'',auto:true};
-  return null;
+  save();render();
  }
  async function begin(text,target){
   let c=chat();if(!c){c={id:'c'+Date.now(),title:text.slice(0,50),project:project.value,messages:[]};chats.unshift(c);open_(c.id)}
-  const m={role:'assistant',text:'',steps:[],art:[],error:'',audit:{stage:'ask',target,auto:!!target.auto,results:[],picked:[]}};
+  const m={role:'assistant',text:'Siap mengaudit.',steps:[],art:[],error:'',audit:{stage:'ask',target:{...target,hint:text},auto:!!target.auto,results:[],picked:[]}};
   c.messages.push({role:'user',text,files:[]},m);input.value='';
-  await load();
-  // sudah diatur di Plugins: langsung telusuri
-  if(target.type==='local'){
-   const words=text.toLowerCase(), hit=access.folders.find(f=>words.includes(leaf(f).toLowerCase()));
-   target.root=hit||(access.folders.length===1?access.folders[0]:'');
-  }
-  m.text='Siap mengaudit. Perlu izin akses dulu.';
-  save();render();
-  if(mode(target)!=='ask'&&(target.type==='github'?access.github:target.root)){m.text='';scan(m)}
+  await proceed(m);
  }
  const baseSend=send;
  send=()=>{
@@ -184,10 +165,11 @@ const auditUI=(()=>{
   const m=chat()?.messages.at(-1);
   if(!m?.audit)return baseRegen();
   if(busy)return;
-  Object.assign(m.audit,{stage:'ask',results:[],picked:[],plan:null,summary:''});m.trace=[];m.seconds=0;m.error='';m.text='Siap mengaudit ulang.';
-  load().then(render);render();
+  Object.assign(m.audit,{stage:'ask',results:[],picked:[],plan:null,summary:''});m.audit.target.grant='';
+  m.trace=[];m.seconds=0;m.error='';m.text='Siap mengaudit ulang.';connectUI.reset();
+  proceed(m);
  };
 
  addEventListener('pywebviewready',()=>load());
- return {detect,load};
+ return {detect,load,scan};
 })();
