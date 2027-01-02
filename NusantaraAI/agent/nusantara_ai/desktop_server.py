@@ -18,6 +18,7 @@ from .config import Settings
 from .core.agent import UniversalAgentCore
 from .core.context import extra_context
 from .recall import follow_up, recall
+from .skills import audit as audit_skill
 from .skills import file as file_skill
 from .skills import remove_bg
 
@@ -42,6 +43,14 @@ class ResearchRequest(BaseModel):
 class ExportRequest(BaseModel):
     content: str = Field(min_length=1, max_length=500_000)
     format: str = Field(pattern=r"^[a-z0-9]{1,8}$")
+
+
+class AuditRequest(BaseModel):
+    action: Literal["plan", "file", "summary", "fix"]
+    target: dict[str, str] = Field(default_factory=dict)
+    path: str = Field(default="", max_length=500)
+    overview: str = Field(default="", max_length=20_000)
+    findings: str = Field(default="", max_length=40_000)
 
 
 class ReadOnlyRequest(BaseModel):
@@ -168,6 +177,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ImportError as exc:
             raise HTTPException(status_code=500, detail=f"Pustaka belum terpasang: {exc.name}") from exc
         return {"data": base64.b64encode(data).decode()}
+
+    @app.post("/api/audit")
+    async def audit(request: AuditRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+        require_token(authorization)
+        try:
+            if request.action == "plan":
+                return await asyncio.to_thread(audit_skill.plan, request.target)
+            await agent.connect()
+            if request.action == "file":
+                return await audit_skill.review_file(agent.model, request.target, request.path)
+            if request.action == "fix":
+                return await audit_skill.fix_file(agent.model, request.target, request.path, request.findings)
+            return {"answer": await audit_skill.summarize(agent.model, request.overview, request.findings)}
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {exc}") from exc
 
     @app.post("/api/read-only")
     async def set_read_only(

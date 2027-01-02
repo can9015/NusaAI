@@ -1,5 +1,8 @@
-# Blok kode lebih rapi
+# Audit kode
 
-- Judul bahasa di kiri dan ikon salin di kanan
-- Judul tetap terlihat saat kode panjang digulir
-- Berlaku untuk semua bahasa, PowerShell, dan CMD
+OnoAI bisa memeriksa kode di GitHub atau folder PC, dengan izin Anda.
+
+- Plugin GitHub dan Folder PC di Settings, halaman Plugins
+- Selalu hanya baca; izin bisa dicabut kapan saja
+- Pemeriksaan pasti dan penilaian model dipisahkan
+- Usulan perbaikan bisa diunduh sebagai file lengkap atau patch

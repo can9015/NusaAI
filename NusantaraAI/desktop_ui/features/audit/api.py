@@ -1,0 +1,125 @@
+"""Audit kode. Folder hanya dibaca bila dipilih pengguna lewat dialog Windows; tidak ada yang diubah."""
+import json
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import webview
+
+import bridge
+from core import store
+from features.prefs.desktop import choose_path
+
+from . import vault
+
+
+def _file():
+    return store.DIR / "audit.json"
+
+
+def _folders():
+    # disimpan terpisah dari settings.json agar tampilan tidak bisa menambah folder tanpa dialog
+    try:
+        data = json.loads(_file().read_text("utf-8"))
+        return {"folders": list(data.get("folders", [])), "login": str(data.get("login", ""))}
+    except (OSError, ValueError, AttributeError):
+        return {"folders": [], "login": ""}
+
+
+def _remember(data):
+    store.DIR.mkdir(parents=True, exist_ok=True)
+    _file().write_text(json.dumps(data), "utf-8")
+
+
+def repo_path(root, diff):
+    """Jalur di patch dibuat relatif terhadap akar repo Git, agar `git apply` tidak melewatinya diam-diam."""
+    base = Path(root)
+    top = next((p for p in (base, *base.parents) if (p / ".git").exists()), None)
+    if not top or top == base:
+        return diff
+    prefix = base.relative_to(top).as_posix() + "/"
+    return diff.replace("--- a/", "--- a/" + prefix, 1).replace("+++ b/", "+++ b/" + prefix, 1)
+
+
+def _readable(message):
+    """'HTTP 422: {"detail": "..."}' menjadi kalimatnya saja."""
+    try:
+        return str(json.loads(message[message.index("{"):])["detail"])
+    except (ValueError, KeyError, TypeError):
+        return message
+
+
+class AuditApi:
+    def audit_access(self):
+        data = _folders()
+        connected = bool(vault.load())
+        return {"folders": data["folders"], "github": connected, "login": data["login"] if connected else ""}
+
+    def audit_add_folder(self):
+        path = self._window.create_file_dialog(webview.FOLDER_DIALOG)
+        if not path:
+            return ""
+        folder = str(Path(path if isinstance(path, str) else path[0]).resolve())
+        if Path(folder).parent == Path(folder):
+            return ""  # seluruh drive tidak diizinkan
+        data = _folders()
+        data["folders"] = [folder, *[f for f in data["folders"] if f != folder]][:20]
+        _remember(data)
+        return folder
+
+    def audit_remove_folder(self, folder):
+        data = _folders()
+        data["folders"] = [f for f in data["folders"] if f != folder]
+        _remember(data)
+
+    def github_connect(self, token):
+        token = str(token or "").strip()
+        if not token.isascii() or len(token) < 20 or any(c.isspace() for c in token):
+            return {"ok": False, "error": "Token tidak terlihat benar."}
+        request = urllib.request.Request("https://api.github.com/user", headers={
+            "Authorization": "Bearer " + token, "User-Agent": "OnoAI-audit"})
+        try:
+            with urllib.request.urlopen(request, timeout=15) as response:
+                login = json.load(response)["login"]
+        except urllib.error.HTTPError as exc:
+            return {"ok": False, "error": f"GitHub menolak token (HTTP {exc.code})."}
+        except (OSError, ValueError, KeyError):
+            return {"ok": False, "error": "GitHub tidak terjangkau."}
+        try:
+            vault.save(token)
+        except OSError as exc:
+            return {"ok": False, "error": str(exc)}
+        _remember({**_folders(), "login": login})
+        return {"ok": True, "login": login}
+
+    def github_disconnect(self):
+        vault.clear()
+        _remember({**_folders(), "login": ""})
+
+    def audit_run(self, action, target, path="", overview="", findings=""):
+        target = dict(target or {})
+        if target.get("type") == "local":
+            if target.get("root") not in _folders()["folders"]:
+                return {"ok": False, "error": "Folder ini belum diberi izin."}
+            clean = {"type": "local", "root": target["root"]}
+        else:
+            clean = {"type": "github", "url": str(target.get("url", "")), "token": vault.load()}
+        if bridge.MOCK:
+            return {"ok": False, "error": "Mode simulasi: audit tidak tersedia."}
+        if not self._server.ready.wait(60):
+            return {"ok": False, "error": self._server.error or "Server belum siap."}
+        try:
+            data = bridge._call("/api/audit", {"action": action, "target": clean, "path": path,
+                                               "overview": overview[:20_000], "findings": findings[:40_000]})
+        except Exception as exc:
+            return {"ok": False, "error": _readable(str(exc))}
+        if action == "fix" and clean["type"] == "local":
+            data["patch"] = repo_path(clean["root"], data["patch"])
+        return {"ok": True, **data}
+
+    def audit_save(self, name, content):
+        target = choose_path(self._window, Path(str(name)).name)
+        if not target:
+            return False
+        target.write_bytes(str(content).encode("utf-8"))  # akhiran baris LF dipertahankan
+        return True
