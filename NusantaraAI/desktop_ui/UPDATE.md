@@ -1,8 +1,7 @@
-# Plugin lebih rapi
+# Blok dan salin teks
 
-Halaman Plugins dibuat ulang, dan perintah audit lebih mudah dikenali.
+Teks pertanyaan dan jawaban sekarang bisa diblok lalu disalin, dan nomor versi tampil lagi.
 
-- Tombol + untuk menghubungkan; setelah terhubung menjadi panah buka-tutup
-- Empat mode izin untuk GitHub dan Folder PC
-- Akun, daftar repo, dan tombol Audit langsung dari plugin GitHub
-- Audit tetap jalan walau alamat repo ditulis sebelum kata "audit"
+- Klik-tarik pada percakapan, lalu tekan Ctrl+C
+- Tombol dan menu tidak ikut tersorot
+- Nomor versi di bawah kotak input kembali muncul

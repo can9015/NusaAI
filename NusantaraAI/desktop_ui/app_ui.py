@@ -19,7 +19,7 @@ if __name__ == "__main__":
     api = Api(server)
     api._window = webview.create_window(
         "OnoAI", str(Path(__file__).parent / "web" / "index.html"),
-        js_api=api, width=1200, height=800, min_size=(760, 560))
+        js_api=api, width=1200, height=800, min_size=(760, 560), text_select=True)  # blok teks + Ctrl+C
     window_icon.apply(api._window)
     try:
         webview.start()
