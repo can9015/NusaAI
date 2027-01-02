@@ -18,7 +18,7 @@ CODE = P("M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16")
 
 UI = {
  "menu": P("M4 6h16M4 12h16M4 18h16"), "back": P("M15 5l-7 7 7 7"), "forward": P("M9 5l7 7-7 7"),
- "plus": P("M12 5v14M5 12h14"), "search": SEARCH, "folder": FOLDER,
+ "plus": P("M12 5v14M5 12h14"), "down": P("M5 9l7 7 7-7"), "search": SEARCH, "folder": FOLDER,
  "library": P("M4 4v16M9 4v16M14 5l5 15"), "explore": C(12, 12, 9) + P("M15.5 8.5l-2 5-5 2 2-5z"),
  "plugin": P("M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"),
  "send": P("M12 20V4M5 11l7-7 7 7"), "stop": '<rect x="6" y="6" width="12" height="12" rx="2"/>',
@@ -38,7 +38,10 @@ UI = {
 }
 APP = {"blender": CUBE, "code": CODE, "chat": CHAT, "files": FOLDER, "web": GLOBE,
        "remove_bg": P("M4 4h4M11 4h4M4 4v4M4 11v4M20 9v11H9z"),
-       "memory": P("M7 4h10v16l-5-4-5 4z")}
+       "memory": P("M7 4h10v16l-5-4-5 4z"),
+       "github": C(6, 5, 2.5) + C(6, 19, 2.5) + C(18, 7, 2.5) + P("M6 7.500v9M18 9.5c0 5-7 4-11 7"),
+       "folder": FOLDER + P("M8 14l3 3 5-6"),
+       "clipboard": P("M8 5H6v16h12V5h-2M9 3h6v4H9z")}
 SOURCE = {"web": GLOBE, "searxng": SEARCH, "wikipedia": CHAT, "wikipedia_en": CHAT, "stackoverflow": CODE}
 # nama: (label, warna, ekstensi)
 FILE = {
