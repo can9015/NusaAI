@@ -1,5 +1,8 @@
-# Model wajib langsung dari panel Update
+# Pilih model
 
-- Panel Update menampilkan model yang dibutuhkan versi ini
-- Tombol Instal model beserta persentase unduhan
-- Perbaharui sekarang aktif setelah model wajib terpasang
+Model bisa diganti langsung dari bawah kotak chat.
+
+- Semua model yang terpasang di Ollama ditampilkan
+- Otomatis memakai model bawaan OnoAI
+- Pilihan diingat, dan berlaku juga untuk audit kode
+- Pengetahuan kini punya ikon di Settings

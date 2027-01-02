@@ -103,7 +103,7 @@ def stream(payload):
         "/api/chat",
         {"message": message, "skill": selected_skill, "history": _history(payload),
          "images": images, "files": files, "memory": payload.get("memory") or [], "sources": sources,
-         "knowledge": store.load().get("knowledge_dir") or ""},
+         "knowledge": store.load().get("knowledge_dir") or "", "model": str(payload.get("model") or "")},
     )
     answer = next(
         (result[k] for k in ("answer", "response", "content", "text", "message")

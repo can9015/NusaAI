@@ -163,7 +163,7 @@ class AuditApi:
         if not self._server.ready.wait(60):
             return {"ok": False, "error": self._server.error or "Server belum siap."}
         try:
-            data = bridge._call("/api/audit", {"action": action, "target": clean, "path": path,
+            data = bridge._call("/api/audit", {"model": store.load().get("model", ""), "action": action, "target": clean, "path": path,
                                                "overview": overview[:20_000], "findings": findings[:40_000],
                                                "goal": str(goal)[:2000]})
         except Exception as exc:

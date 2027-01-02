@@ -18,7 +18,8 @@ CODE = P("M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16")
 
 UI = {
  "menu": P("M4 6h16M4 12h16M4 18h16"), "back": P("M15 5l-7 7 7 7"), "forward": P("M9 5l7 7-7 7"),
- "plus": P("M12 5v14M5 12h14"), "down": P("M5 9l7 7 7-7"), "search": SEARCH, "folder": FOLDER,
+ "plus": P("M12 5v14M5 12h14"),
+ "book": P("M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1 2-2 5-2 9-1V5c-4-1-7-1-9 1zM12 6v14"), "down": P("M5 9l7 7 7-7"), "search": SEARCH, "folder": FOLDER,
  "library": P("M4 4v16M9 4v16M14 5l5 15"), "explore": C(12, 12, 9) + P("M15.5 8.5l-2 5-5 2 2-5z"),
  "plugin": P("M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v4"),
  "send": P("M12 20V4M5 11l7-7 7 7"), "stop": '<rect x="6" y="6" width="12" height="12" rx="2"/>',
