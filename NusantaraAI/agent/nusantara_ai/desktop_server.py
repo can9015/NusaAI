@@ -51,6 +51,7 @@ class AuditRequest(BaseModel):
     path: str = Field(default="", max_length=500)
     overview: str = Field(default="", max_length=20_000)
     findings: str = Field(default="", max_length=40_000)
+    goal: str = Field(default="", max_length=2000)
 
 
 class ReadOnlyRequest(BaseModel):
@@ -186,10 +187,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 return await asyncio.to_thread(audit_skill.plan, request.target)
             await agent.connect()
             if request.action == "file":
-                return await audit_skill.review_file(agent.model, request.target, request.path)
+                return await audit_skill.review_file(agent.model, request.target, request.path, request.goal)
             if request.action == "fix":
-                return await audit_skill.fix_file(agent.model, request.target, request.path, request.findings)
-            return {"answer": await audit_skill.summarize(agent.model, request.overview, request.findings)}
+                return await audit_skill.fix_file(agent.model, request.target, request.path, request.findings,
+                                                  request.goal)
+            return {"answer": await audit_skill.summarize(agent.model, request.overview, request.findings, request.goal)}
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except Exception as exc:

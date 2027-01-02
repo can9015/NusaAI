@@ -146,7 +146,7 @@ class AuditApi:
         for grant in [g for g, value in _grants.items() if value[0] == "github"]:
             del _grants[grant]
 
-    def audit_run(self, action, target, path="", overview="", findings=""):
+    def audit_run(self, action, target, path="", overview="", findings="", goal=""):
         target = dict(target or {})
         if target.get("type") == "local":
             if target.get("root") not in _folders()["folders"]:
@@ -164,7 +164,8 @@ class AuditApi:
             return {"ok": False, "error": self._server.error or "Server belum siap."}
         try:
             data = bridge._call("/api/audit", {"action": action, "target": clean, "path": path,
-                                               "overview": overview[:20_000], "findings": findings[:40_000]})
+                                               "overview": overview[:20_000], "findings": findings[:40_000],
+                                               "goal": str(goal)[:2000]})
         except Exception as exc:
             return {"ok": False, "error": _readable(str(exc))}
         if action == "fix" and clean["type"] == "local":

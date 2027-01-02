@@ -60,3 +60,16 @@ def test_github_url_and_redirect():
     assert parse_github("https://github.com/a/b.git") == ("a", "b", "")
     with pytest.raises(ValueError):
         _SameHost().redirect_request(None, None, 302, "", {}, "https://jahat.example/x")
+
+
+def test_goal_role_status_and_full_listing(project):
+    target = {"type": "local", "root": str(project)}
+    model = Model("Peran: titik masuk aplikasi.\nTidak ada temuan.")
+    result = asyncio.run(audit.review_file(model, target, "main.py", "cek bug dan alur"))
+    assert result["role"] == "titik masuk aplikasi." and result["review"] == ""
+    assert result["status"] == "Perlu perbaikan"  # ditentukan pemeriksaan pasti, bukan model
+    asked = model.sent[0][1]["content"]
+    assert "Tujuan pengguna: cek bug dan alur" in asked and "bug dan error; alur dan workflow" in asked
+    for number in range(100):
+        (project / f"m{number}.py").write_text("x = 1\n")
+    assert len(audit.plan(target)["files"]) == 101
