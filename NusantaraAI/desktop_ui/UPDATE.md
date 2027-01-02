@@ -1,5 +1,5 @@
-# Laporan audit ringkas
+# Model wajib langsung dari panel Update
 
-- Kesimpulan pendek: keputusan, temuan utama, yang jangan diubah, langkah berikutnya
-- Hanya berkas bermasalah yang ditampilkan
-- Blok Proses tidak lagi mencatat setiap berkas yang dibaca
+- Panel Update menampilkan model yang dibutuhkan versi ini
+- Tombol Instal model beserta persentase unduhan
+- Perbaharui sekarang aktif setelah model wajib terpasang

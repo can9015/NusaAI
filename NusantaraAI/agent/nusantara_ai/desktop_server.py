@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from pathlib import Path
+
+import os
+
 import asyncio
 import contextlib
 import base64
@@ -17,6 +21,7 @@ from . import websearch
 from .config import Settings
 from .core.agent import UniversalAgentCore
 from .core.context import extra_context
+from . import knowledge
 from .recall import follow_up, recall
 from .skills import audit as audit_skill
 from .skills import file as file_skill
@@ -32,6 +37,7 @@ class ChatRequest(BaseModel):
     files: list[dict[str, str]] = Field(default_factory=list, max_length=8)
     memory: list[dict[str, Any]] = Field(default_factory=list, max_length=200)
     sources: list[dict[str, str]] = Field(default_factory=list, max_length=8)
+    knowledge: str = Field(default="", max_length=500)
 
 
 class ResearchRequest(BaseModel):
@@ -131,12 +137,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if topic:
             remembered = ("Pesan terakhir adalah pertanyaan lanjutan. Jawab tetap dalam topik pertanyaan "
                           f"sebelumnya: {topic}")
-        context = "\n\n".join(filter(None, (websearch.today_note(), remembered, websearch.as_context(request.sources))))
+        # lampiran sudah membawa isinya sendiri
+        found, documents, note = ("", [], "") if request.files or request.images else await asyncio.to_thread(
+            knowledge.search, topic + " " + request.message, request.knowledge,
+            Path(os.getenv("NUSA_RUNTIME_DIR", "").strip() or Path(__file__).parents[1] / "runtime") / "knowledge")
+        context = "\n\n".join(filter(None, (websearch.today_note(), remembered, found,
+                                            websearch.as_context(request.sources))))
         token_ = extra_context.set(context)
         try:
             result = await answer(request)
             if titles and result.get("skill") not in ("remove_bg", "blender"):
                 result["memory_used"] = titles
+            if documents or note:
+                result["knowledge"] = {"titles": documents, "note": note}
             return result
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc

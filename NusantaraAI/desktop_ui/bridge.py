@@ -102,7 +102,8 @@ def stream(payload):
     result = _call(
         "/api/chat",
         {"message": message, "skill": selected_skill, "history": _history(payload),
-         "images": images, "files": files, "memory": payload.get("memory") or [], "sources": sources},
+         "images": images, "files": files, "memory": payload.get("memory") or [], "sources": sources,
+         "knowledge": store.load().get("knowledge_dir") or ""},
     )
     answer = next(
         (result[k] for k in ("answer", "response", "content", "text", "message")
@@ -118,6 +119,8 @@ def stream(payload):
         yield {"type": "sources", "items": sources}
     if result.get("memory_used"):
         yield {"type": "memory", "titles": result["memory_used"]}
+    if result.get("knowledge"):
+        yield {"type": "knowledge", **result["knowledge"]}
     for artifact in result.get("artifacts", []):
         yield {"type": "artifact", **artifact}
     yield {"type": "done"}
