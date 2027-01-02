@@ -98,6 +98,7 @@ def stream(payload):
     sources, searched = [], False
     if payload.get("web") and not images and not files:
         sources, searched = yield from _research(_topic(message, payload.get("history", [])), selected_skill)
+    yield {"type": "composing"}
     result = _call(
         "/api/chat",
         {"message": message, "skill": selected_skill, "history": _history(payload),

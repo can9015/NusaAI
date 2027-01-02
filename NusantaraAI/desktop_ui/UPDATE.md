@@ -1,5 +1,4 @@
-# Pencarian web diperbaiki
+# Proses jawaban kini terlihat
 
-- Memakai mesin pencari yang dapat dijangkau dari Indonesia
-- Situs resmi dan media besar didahulukan
-- OnoAI dilarang mengarang produk dan angka
+- Setiap jawaban menampilkan skill dan langkah yang dijalankan
+- Klik untuk melihat sumber, lampiran, dan lamanya proses
