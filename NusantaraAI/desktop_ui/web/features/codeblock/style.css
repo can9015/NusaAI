@@ -1,0 +1,9 @@
+.codebox{margin:12px 0;border:1px solid #e5e5e5;border-radius:12px;background:#f7f7f5;white-space:normal}
+.codehead{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 6px 4px 14px;background:#ecece8;border-radius:11px 11px 0 0;font-size:13px;color:#555}
+.codehead button{display:grid;place-items:center;padding:5px;border-radius:7px}
+.codehead button:hover{background:#dededa}
+.codebox pre{margin:0;border:0;border-radius:0 0 11px 11px;background:transparent;white-space:pre}
+body.wrap .codebox pre{white-space:pre-wrap}
+body.dark .codebox{border-color:#41413d;background:#2c2c2a}
+body.dark .codehead{background:#3a3a37;color:#ddd}
+body.dark .codehead button:hover{background:#4a4a46}

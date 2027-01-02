@@ -1,17 +1,19 @@
-# Nusantara AI — Local Blender Engine v1.0
+# Nusantara AI — Universal Local Agent v1.1
 
-Nusantara AI is a local-first Blender assistant. The Python engine connects Qwen through Ollama to Blender through the Blender Lab MCP server. Project Memory and Knowledge are stored locally in SQLite. Flutter Windows is a thin desktop client over a loopback-only local API.
+Nusantara AI is a local-first universal agent. The Core owns model access, routing, conversation context, shared policies, and skill registration. Specialist capabilities live in isolated skill packages. The desktop UI connects to a loopback-only Local API using a Bearer Token.
+
+The first active skills are **Chat**, **Code**, and **Blender 3D**. Chat and Code run without starting Blender. Blender is loaded lazily only when a prompt is routed to Blender or a Blender-only API endpoint is used. Research, image generation/editing, remove-background, and general file operations are planned as separate skills, not advertised as active yet.
 
 ## Architecture
 
-1. **Reasoning Brain** — local Qwen model through Ollama.
-2. **Knowledge Brain** — official Blender documentation synchronizer, local SQLite FTS5, exact API Symbol Registry, and optional Ollama embeddings.
-3. **Memory Brain** — existing `project_memory.py` SQLite database plus additive tables for task dependencies, plans, checkpoints and execution audit.
-4. **Planner Engine** — Ollama JSON-schema planner. It emits a validated create-only action plan; it does not execute Python.
-5. **Evidence Validator** — rejects known-invalid Blender API patterns and unsafe Python constructs in displayed examples. This is a static check, not a security sandbox.
-6. **Execution Engine** — uses fixed Python templates for a deliberately small initial operation set. It never executes raw Qwen-generated Python.
-7. **Verification Engine** — checks that requested objects appear, old object details remain unchanged, and dimensions/topology evidence are available.
-8. **Flutter Windows Desktop** — UI only; all modeling logic remains in Python.
+1. **Core Model** — shared asynchronous Ollama client. Thinking traces are not exposed or stored.
+2. **Core Router** — deterministic route selection for Chat, Code, and Blender.
+3. **Conversation Memory** — persistent project-scoped conversation store separate from the Blender Memory Brain.
+4. **Skill Registry** — declarative capability manifests; registration does not execute skill code.
+5. **Chat Skill** — ordinary conversation, explanation, and drafting without Blender dependencies.
+6. **Code Skill** — explain, generate, debug, and review code. Generated code is not executed; Python fences receive syntax-only parsing.
+7. **Blender Skill** — existing MCP, live facts, Blender Knowledge Brain, project memory, planner, fixed execution templates, and verifier.
+8. **Desktop UI** — pywebview client for the Local API. The UI does not own permissions or execute agent tools.
 
 ## Current supported execution scope
 
@@ -29,8 +31,8 @@ It does **not** yet execute detailed houses, trees/vegetation, terrain systems, 
 - `uv` installed and available in a new PowerShell session.
 - Ollama local service running at `http://127.0.0.1:11434`.
 - Model installed: `qwen3.5:4b-q4_K_M`.
-- Blender 5.3.1 with Blender Lab MCP Add-on installed and active.
-- External MCP source folder at `NusantaraAI\blender_mcp\mcp` (it is not vendored into this repository).
+- Blender 5.3.1 with Blender Lab MCP Add-on installed and active only when using the Blender skill.
+- External MCP source folder at `NusantaraAI\blender_mcp\mcp` (it is not vendored into this repository); it is not required for general Chat or Code.
 - SQLite build with FTS5 enabled.
 
 ## Important preservation rule
@@ -151,7 +153,7 @@ Word matching uses complete tokens/phrases instead of arbitrary substrings. For 
 
 ## Start terminal agent
 
-Make sure Blender is open, the Blender Lab MCP add-on is active, and its TCP service is reachable. Then:
+The terminal `run` command remains the specialist Blender workflow for this migration phase. Make sure Blender is open, the Blender Lab MCP add-on is active, and its TCP service is reachable. General Chat and Code are served independently by the Desktop Local API.
 
 ```powershell
 uv run nusantara-ai run
@@ -170,32 +172,27 @@ Jelaskan pembagian collection, modular assets, dan urutan modeling.
 
 A trailing backslash can also continue a line. Slash commands such as `/status` and `/execute PLAN_ID` remain single-line controls.
 
-## Start the Flutter local API
+## Start the universal Desktop Local API
 
 ```powershell
 uv run nusantara-ai serve
 ```
 
-The server binds to `127.0.0.1:8765` only. The terminal prints a bearer token; enter the URL and token in the Flutter desktop app settings. Do not expose this API to a LAN or public network.
+The server binds to `127.0.0.1:8765` only. The terminal prints a bearer token; configure the same URL and token in the pywebview desktop UI environment. Keep the token private. Do not expose this API to a LAN or public network.
 
-## Flutter Windows desktop
+## pywebview Desktop UI
 
-From `NusantaraAI\desktop_app` (generate the Windows runner once because it is not shipped in this source package):
-
-```powershell
-flutter config --enable-windows-desktop
-flutter create --platforms=windows .
-flutter pub get
-flutter run -d windows
-```
-
-If `windows\` already exists and is configured, do not regenerate it.
-
-Release build:
+The current desktop client is located at `NusantaraAI\desktop_ui`, not the legacy Flutter client:
 
 ```powershell
-flutter build windows --release
+Set-Location -LiteralPath 'D:\Webserver\AIProjects\NusantaraAI\desktop_ui'
+python -m pip install -r requirements.txt
+$env:NUSA_URL = 'http://127.0.0.1:8765'
+$env:NUSA_TOKEN = 'PASTE_THE_TOKEN_PRINTED_BY_THE_BACKEND'
+python .\app_ui.py
 ```
+
+Start the backend in a separate terminal from `NusantaraAI\agent` with `uv run nusantara-ai serve`. The UI bridge reads URL and token when imported, so restart the UI after changing those environment variables. The current bridge sends Chat/Code mode selection to the backend. File attachments remain text-only until the File skill is implemented.
 
 ## Safety model
 

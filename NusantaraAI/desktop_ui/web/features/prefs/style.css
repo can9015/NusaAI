@@ -1,0 +1,26 @@
+.col{max-width:var(--col,740px)}
+.ai{font-family:var(--reply-font,inherit)}
+body.virtual #msgs>*{content-visibility:auto;contain-intrinsic-size:auto 120px}
+.diagram{display:block;max-width:100%;max-height:480px;margin:8px 0;background:#fff;border-radius:10px}
+
+body.motion-reduce *,body.motion-reduce *::before,body.motion-reduce *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+@media (prefers-reduced-motion:reduce){body.motion-system *,body.motion-system *::after{animation:none!important;transition:none!important}}
+body.motion-full #upd-open.pulse{animation:upd-pulse 1.8s ease-in-out infinite!important}
+
+body.contrast-high{color:#000}
+body.contrast-high .muted,body.contrast-high small{color:#333}
+body.contrast-high aside,body.contrast-high .box,body.contrast-high #settings{border-color:#555}
+body.dark.contrast-high{color:#fff}
+body.dark.contrast-high .muted,body.dark.contrast-high small{color:#ddd}
+@media (prefers-contrast:more){body.contrast-system .muted{color:#333}body.dark.contrast-system .muted{color:#ddd}}
+
+body.broadcast #acct .who,body.broadcast #acct-pic,body.broadcast .acct-menu .mail,body.broadcast #spage code,body.broadcast #fname{filter:blur(6px)}
+
+#smenu button{display:flex;align-items:center;gap:10px}
+#smenu button svg{width:17px;height:17px;flex:none;opacity:.8}
+#spage h4.sec{margin:22px 0 0;font-size:13px;font-weight:600;opacity:.6}
+#spage h3+h4.sec{margin-top:6px}
+.lbl{display:flex;flex-direction:column;min-width:0}
+.lbl small{font-size:12.5px;line-height:1.45;color:#777;overflow-wrap:anywhere}
+body.dark .lbl small{color:#aaa}
+#spage kbd{font:12px Consolas,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:2px 8px}

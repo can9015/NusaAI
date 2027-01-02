@@ -16,6 +16,23 @@
         "cwd": "${workspaceFolder}"
       },
       "problemMatcher": []
+    },
+
+    {
+      "label": "Release to Stable",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}\\.vscode\\release-stable.ps1"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
     }
   ]
 }

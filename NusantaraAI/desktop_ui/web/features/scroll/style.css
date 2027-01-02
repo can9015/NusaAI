@@ -1,0 +1,6 @@
+#composer{position:relative}
+.gobottom{position:absolute;left:50%;top:-46px;transform:translateX(-50%);width:36px;height:36px;padding:8px;border-radius:50%;border:1px solid #ddd;background:#fff;box-shadow:0 3px 12px #0002;display:grid;place-items:center;z-index:5}
+.gobottom[hidden]{display:none}
+.gobottom svg{width:18px;height:18px}
+body.dark .gobottom{background:#2c2c2a;border-color:#555}
+#input{display:block;max-height:none;overflow-y:hidden}

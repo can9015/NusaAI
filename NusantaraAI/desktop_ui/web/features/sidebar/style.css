@@ -1,0 +1,24 @@
+/* satu tombol sidebar: di header hanya muncul saat sidebar ditutup */
+#nav:not(.hide)~main header [title="Sidebar"]{display:none}
+
+/* panah Recents: ke samping saat tertutup, ke bawah saat terbuka */
+#recents>summary{list-style:none;display:flex;align-items:center;gap:6px;cursor:pointer;padding:4px 9px;border-radius:8px}
+#recents>summary::-webkit-details-marker{display:none}
+#recents>summary:hover{background:#ecece9}
+#recents>summary::after{content:'';width:15px;height:15px;background:currentColor;transition:transform .15s;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E") center/contain no-repeat}
+#recents[open]>summary::after{transform:rotate(90deg)}
+body.dark #recents>summary:hover{background:#3a3a37}
+
+/* dropdown mode dan baris bawah chat, seperti menu titik tiga */
+@supports (appearance:base-select){
+ #nav select,#composer select,#nav select::picker(select),#composer select::picker(select){appearance:base-select}
+ #nav select,#composer select{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;border-radius:8px;padding:4px 9px;min-height:0;cursor:pointer}
+ #nav select:hover,#composer select:hover{background:#ecece9}
+ #nav select::picker-icon,#composer select::picker-icon{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:translateY(-2px) rotate(45deg)}
+ #nav select::picker(select),#composer select::picker(select){min-width:140px;padding:5px;background:#fff;color:#222;border:1px solid #ddd;border-radius:12px;box-shadow:0 6px 22px #0002;margin-block:4px}
+ #nav option,#composer option{border-radius:8px;padding:6px 10px;background:transparent}
+ #nav option:hover,#nav option:focus-visible,#composer option:hover,#composer option:focus-visible{background:#ecece9}
+ body.dark #nav select:hover,body.dark #composer select:hover,body.dark option:hover{background:#3a3a37}
+ body.dark #nav select::picker(select),body.dark #composer select::picker(select){background:#2c2c2a;color:#eee;border-color:#555}
+}

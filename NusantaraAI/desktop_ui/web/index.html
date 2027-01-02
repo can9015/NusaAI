@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><title>OnoAI</title><link rel="icon" href="assets/brand/onoai.svg">
+<link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/settings.css"><link rel="stylesheet" href="features/remove_bg/style.css"><link rel="stylesheet" href="features/files/style.css"><link rel="stylesheet" href="features/research/style.css"><link rel="stylesheet" href="features/scroll/style.css"><link rel="stylesheet" href="features/chatmenu/style.css"><link rel="stylesheet" href="features/account/style.css"><link rel="stylesheet" href="features/dialogclose/style.css"><link rel="stylesheet" href="features/dialogtheme/style.css"><link rel="stylesheet" href="features/sidebar/style.css"><link rel="stylesheet" href="features/update/style.css"><link rel="stylesheet" href="features/search/style.css"><link rel="stylesheet" href="features/prefs/style.css"><link rel="stylesheet" href="features/audit/style.css"><link rel="stylesheet" href="features/models/style.css"><link rel="stylesheet" href="features/guide/style.css"><link rel="stylesheet" href="features/plugins/style.css"><link rel="stylesheet" href="features/complete/style.css"><link rel="stylesheet" href="features/trace/style.css"><link rel="stylesheet" href="features/codeblock/style.css"><link rel="stylesheet" href="features/studio/style.css"></head><body>
+<aside id="nav">
+ <div class="row"><button onclick="nav.classList.toggle('hide')" title="Tutup sidebar" data-icon="ui:menu"></button><button id="navback" onclick="go(-1)" title="Kembali" data-icon="ui:back"></button><button id="navfwd" onclick="go(1)" title="Maju" data-icon="ui:forward"></button><span class="grow"></span>
+ <select id="kind" aria-label="Mode"><option>Chat</option><option>Code</option></select></div>
+ <button onclick="open_(null)" data-icon="ui:plus"> New <span class="muted">Ctrl+N</span></button>
+ <button id="search-btn" data-icon="ui:search"> Search</button>
+ <input id="q" type="hidden">
+ <div class="row"><button class="grow" onclick="filterProject()" data-icon="ui:folder"> Projects</button><button onclick="newProject()" title="Proyek baru" data-icon="ui:plus"></button></div>
+ <button onclick="library()" data-icon="ui:library"> Your library</button>
+ <button onclick="openSettings('explore')" data-icon="ui:explore"> Explore <span class="muted">Beta</span></button>
+ <button onclick="openSettings('plugins')" data-icon="ui:plugin"> Plugins</button>
+ <button id="rbg-menu" onclick="removeBg.toggle()" data-icon="app:remove_bg"> Remove BG</button>
+ <hr class="menu-line">
+ <details open id="recents"><summary>Recents</summary><div id="list"></div></details>
+ <div class="muted" id="foot">● Server lokal</div>
+</aside>
+<main>
+ <header><button onclick="nav.classList.toggle('hide')" title="Sidebar" data-icon="ui:menu"></button><b id="title"></b><button id="more" onclick="menu(cur)" data-icon="ui:more"></button><span style="flex:1"></span>
+ <button id="upd-open" title="Pembaruan" data-icon="ui:upgrade"> Update</button>
+ <button onclick="share()" data-icon="ui:share"> Share</button><button onclick="outline()" data-icon="ui:outline"> Outline</button></header>
+ <div id="chat"><div class="col" id="msgs"></div></div>
+ <div id="composer" class="col">
+  <div class="box"><div id="chips"></div><textarea id="input" rows="1"></textarea>
+   <div class="row"><button onclick="file.click()" title="Lampirkan file" data-icon="ui:plus"></button><span class="grow"></span><button onclick="voice()" title="Input suara" data-icon="ui:mic"></button><button id="go" onclick="busy?stop():send()" title="Kirim"></button></div></div>
+  <div class="row muted"><select id="project" onchange="render()" aria-label="Project" hidden><option value="">Project</option></select><span id="ver"></span><span id="mpick"><select id="model" hidden><option value="">Otomatis</option></select><button type="button" id="mbtn" aria-haspopup="listbox" aria-expanded="false"></button><div id="mmenu" role="listbox" hidden></div></span><span class="grow"></span>
+   <select id="level" aria-label="Reasoning"><option>Low</option><option selected>Medium</option><option>High</option></select><select id="mode" aria-label="Mode kerja"><option>Auto</option><option>Manual</option></select></div>
+  <input type="file" id="file" multiple hidden onchange="addFiles(this.files);this.value=''">
+ </div>
+</main>
+<div id="side"></div>
+<div id="drop">Lepaskan file di sini</div>
+<script src="features/icons/icons.js"></script>
+<script src="features/research/research.js"></script>
+<script src="features/codeblock/codeblock.js"></script><script src="js/chat.js"></script>
+<script src="js/settings/dialog.js"></script>
+<script src="js/settings/menu.js"></script>
+<script src="js/settings/pages/account.js"></script>
+
+<script src="js/settings/pages/general.js"></script>
+<script src="js/settings/pages/workspace.js"></script>
+<script src="features/remove_bg/crop.js"></script>
+<script src="features/remove_bg/panel.js"></script>
+<script src="features/files/panel.js"></script>
+<script src="features/clipboard/clipboard.js"></script><script src="features/scroll/scroll.js"></script><script src="features/chatmenu/chatmenu.js"></script><script src="features/account/legal.js"></script><script src="features/account/account.js"></script><script src="features/dialogclose/close.js"></script><script src="features/dialogtheme/menu.js"></script><script src="features/update/update.js"></script><script src="features/search/search.js"></script><script src="features/prefs/prefs.js"></script><script src="features/complete/complete.js"></script><script src="features/trace/trace.js"></script><script src="features/connect/context.js"></script><script src="features/connect/connect.js"></script><script src="features/audit/audit.js"></script><script src="features/studio/studio.js"></script><script src="features/plugins/plugins.js"></script><script src="features/knowledge/knowledge.js"></script><script src="features/models/models.js"></script><script src="features/guide/guide.js"></script><script src="features/i18n/dict.js"></script><script src="features/i18n/i18n.js"></script></body></html>

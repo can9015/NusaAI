@@ -3,11 +3,16 @@ name: Nusantara AI Agent Validation
 on:
   push:
     branches:
+      - main
       - feature/nusaai-brain-hardening-v1
+      - feature/universal-agent-core-v1
+      - stable
   pull_request:
     branches:
       - main
       - feature/nusaai-brain-hardening-v1
+      - feature/universal-agent-core-v1
+      - stable
 
 jobs:
   validate-agent:
@@ -21,13 +26,30 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: "3.12"
       - name: Install uv
         run: python -m pip install --upgrade uv
       - name: Sync locked dependencies
         run: uv sync --frozen
       - name: Unit tests
         run: uv run python -m unittest discover -s tests -v
+      - name: Audit tests (pytest)
+        run: uv run pytest tests/test_audit.py -q
+      - name: Desktop permission tests
+        working-directory: NusantaraAI/desktop_ui
+        run: python -m unittest discover -s tests -v
+      - name: Chat context tests
+        working-directory: NusantaraAI/desktop_ui
+        run: node --test tests/*.test.js
+      - name: Core contract tests
+        run: uv run python -m unittest discover -s nusantara_ai/core/tests -p 'test_*.py' -v
+      - name: Blender skill package tests
+        run: uv run python -m unittest discover -s nusantara_ai/skills/blender/tests -p 'test_*.py' -v
+
+      - name: Chat skill tests
+        run: uv run python -m unittest discover -s nusantara_ai/skills/chat/tests -p 'test_*.py' -v
+      - name: Code skill tests
+        run: uv run python -m unittest discover -s nusantara_ai/skills/code/tests -p 'test_*.py' -v
       - name: Compile Python sources
         run: uv run python -m compileall -q .
       - name: Validate CLI entry point

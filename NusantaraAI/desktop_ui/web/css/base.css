@@ -1,0 +1,38 @@
+*{box-sizing:border-box}
+body{margin:0;display:flex;height:100vh;font:15px/1.65 "Segoe UI Variable","Segoe UI",sans-serif;color:#222;background:#fff;overflow:hidden}
+button,select,textarea,input{font:inherit;color:inherit}
+button{background:none;border:0;border-radius:8px;padding:5px 9px;cursor:pointer}
+button:hover{background:#ecece9}
+aside{width:260px;flex:none;background:#f7f7f5;border-right:1px solid #e5e5e5;display:flex;flex-direction:column;padding:10px;gap:2px}
+aside.hide{display:none}
+aside button{text-align:left}
+#recents{flex:1;overflow:auto}
+.row{display:flex;align-items:center}.row>.grow{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.muted{color:#777;font-size:13px}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{height:48px;flex:none;display:flex;align-items:center;gap:6px;padding:0 14px}
+#chat{flex:1;overflow:auto}
+.col{max-width:740px;margin:0 auto;padding:0 20px}
+.user{margin:18px 0 18px auto;width:fit-content;max-width:80%;background:#f0f0ee;border-radius:18px;padding:9px 15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai{margin-bottom:24px;overflow-wrap:anywhere}
+pre{background:#f7f7f5;border:1px solid #e5e5e5;border-radius:10px;padding:12px;overflow:auto;font:13px/1.5 Consolas,monospace}
+code{font-family:Consolas,monospace;background:#f0f0ee;border-radius:4px;padding:0 4px}pre code{background:none;padding:0}
+.k{color:#0b6e6e}.s{color:#9a4d00}.c{color:#888}
+table{border-collapse:collapse}td{border:1px solid #e5e5e5;padding:4px 10px}
+blockquote{margin:0;border-left:3px solid #ddd;padding-left:12px;color:#555}
+details{color:#666;font-size:13px;margin:4px 0;white-space:pre-wrap}
+.error{border:1px solid #e6b8b8;background:#fdf5f5;border-radius:10px;padding:10px 14px}
+#home{margin-top:22vh;text-align:center;font:34px Georgia,serif}
+#home span{color:#0b6e6e}
+#composer{width:100%;padding-bottom:10px}
+.box{border:1px solid #ddd;border-radius:22px;padding:10px 12px;box-shadow:0 3px 14px #0000000d;background:#fff}
+textarea{width:100%;border:0;outline:0;resize:none;max-height:200px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #e5e5e5;border-radius:10px;padding:4px 8px;margin:0 6px 6px 0;font-size:13px}
+.chip img{width:42px;height:42px;object-fit:cover;border-radius:6px}
+select{border:0;background:none}
+#drop{position:fixed;inset:12px;border:2px dashed #0b6e6e;background:#eef7f7e6;border-radius:18px;display:none;place-items:center;pointer-events:none}
+#side{width:300px;border-left:1px solid #e5e5e5;padding:14px;overflow:auto;display:none}
+.uicon{width:17px;height:17px;flex:none;vertical-align:-3px}
+
+/* teks percakapan bisa diblok; tombol dan menu tidak ikut tersorot */
+#nav,header,button,summary,#home{user-select:none}

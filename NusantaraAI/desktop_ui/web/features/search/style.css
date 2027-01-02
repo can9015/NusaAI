@@ -1,0 +1,25 @@
+/* Warna dan sudut mengikuti dialog Settings. */
+#project{display:none!important}
+#search-btn{text-align:left}
+#search{--line:#e6e6e2;--field:#f6f6f4;--soft:#ecece8;--panel:#fff;width:min(760px,94vw);height:min(620px,90vh);padding:0;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:inherit;box-shadow:0 20px 60px #0003;overflow:hidden;outline:0}
+#search[open]{display:flex;flex-direction:column}
+#search::backdrop{background:#0006}
+body.dark #search{--line:#41413d;--field:#2c2c2a;--soft:#3a3a37;--panel:#222;color:#eee;color-scheme:dark}
+#search header{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 6px 22px}
+#search h3{margin:0;font-size:20px;font-weight:600}
+#search-x{width:32px;height:32px;padding:0;display:grid;place-items:center}
+#search-q{margin:0 22px 8px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:8px 13px;outline:0}
+body.dark #search-q{background:var(--field)}
+#search-q:focus{border-color:#0b6e6e;box-shadow:0 0 0 3px #0b6e6e2b}
+#search nav{display:flex;gap:2px;flex:none;overflow-x:auto;padding:0 16px;border-bottom:1px solid var(--line)}
+#search nav button{flex:none;padding:8px 11px;border-radius:9px 9px 0 0;border-bottom:2px solid transparent}
+#search nav button.on{border-bottom-color:#0b6e6e;font-weight:600}
+#search section{flex:1;overflow:auto;padding:4px 16px 18px}
+#search h4{margin:14px 6px 4px;font-size:13px;font-weight:600;opacity:.65}
+#search section p{margin:6px}
+#search .s-item{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;text-align:left;padding:8px 10px;border-radius:10px;color:inherit;text-decoration:none}
+#search button.s-item:hover,#search a.s-item:hover{background:var(--soft)}
+#search .s-item svg{flex:none;width:18px;height:18px}
+#search .s-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#search .s-item .muted{font-size:12px;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.clear-project svg{width:12px;height:12px;vertical-align:middle;cursor:pointer}

@@ -1,0 +1,30 @@
+#pl .pl{border:1px solid #e5e5e5;border-radius:14px;margin-bottom:8px}
+#pl .pl-head{display:flex;align-items:center;gap:8px;padding:6px 8px}
+#pl .pl-title{flex:1;min-width:0;display:flex;align-items:center;gap:12px;text-align:left;border:0;border-radius:10px;background:none;padding:6px}
+#pl .pl-title>span{min-width:0}
+#pl small{display:block;font-weight:400}
+#pl .pl-logo{width:36px;height:36px;flex:none;display:flex;align-items:center;justify-content:center;border:1px solid #e5e5e5;border-radius:10px}
+#pl .pl-logo svg{width:20px;height:20px}
+#pl .pl-act{flex:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:0;border-radius:50%;background:none;padding:0}
+#pl .pl-chev svg{transform:rotate(-90deg);transition:transform .15s}#pl .pl.open .pl-chev svg{transform:none}
+#pl .pl-body{border-top:1px solid #e5e5e5;padding:8px 14px 12px}
+#pl .pl-body button:not(.pl-title):not(.pl-mode){border:1px solid #ddd;border-radius:999px;padding:4px 13px}
+#pl .pl-body button.primary{background:#0b6e6e;border-color:#0b6e6e;color:#fff}
+#pl .pl-line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-bottom:1px solid #eee}
+#pl .pl-line>span:last-child{overflow-wrap:anywhere;text-align:right}
+#pl .pl-path{overflow-wrap:anywhere;min-width:0;text-align:left!important}
+#pl h5{margin:14px 0 4px;font-size:14px}
+#pl .pl-form{display:flex;gap:8px;margin-top:8px}#pl .pl-form input{flex:1;min-width:0;border:1px solid #ddd;border-radius:8px;padding:5px 10px}
+#pl .pl-perm{background:#f5f5f3;border-radius:12px;padding:4px 8px}
+#pl .pl-perm .pl-title{width:100%}
+#pl .pl-now{margin-left:auto;flex:none;font-size:13px}
+#pl .pl-modes{border-top:1px solid #ddd;padding-top:4px}
+#pl .pl-mode{display:flex;gap:10px;width:100%;text-align:left;border:0;background:none;padding:7px 6px;border-radius:8px}
+#pl .pl-tick{width:18px;flex:none}#pl .pl-tick svg{width:18px;height:18px;color:#0b6e6e}
+#pl .pl-mode em{font-style:normal;font-size:12px;border:1px solid #ccc;border-radius:999px;padding:0 7px}
+#pl .pl-mode em.warn{color:#b3541e;border-color:#b3541e}
+#pl .pl-user{display:flex;align-items:center;gap:10px}#pl .pl-user img{width:32px;height:32px;border-radius:50%}
+#pl .pl-repos{max-height:230px;overflow:auto}
+#pl .pl-repo{display:flex;align-items:center;gap:10px;min-width:0;overflow-wrap:anywhere;text-align:left!important}
+body.dark #pl .pl,body.dark #pl .pl-logo,body.dark #pl .pl-body,body.dark #pl .pl-line,body.dark #pl .pl-modes,body.dark #pl .pl-body button,body.dark #pl input{border-color:#444}
+body.dark #pl .pl-perm{background:#2c2c2a}

@@ -1,0 +1,16 @@
+#spage textarea{width:100%;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px 12px;resize:vertical;outline:0}
+#spage textarea:focus{border-color:#0b6e6e}
+#spage .tabs{display:flex;flex-wrap:wrap;gap:6px}
+#spage .tabs button.on,#spage .days button.on{background:#0b6e6e;color:#fff;border-color:#0b6e6e}
+#spage .days button{padding:4px 8px}
+#spage .file{display:flex;align-items:center;gap:10px;min-width:0}
+#spage .file .ficon{width:22px;height:26px;flex:none}
+#spage .file span{display:flex;flex-direction:column;overflow-wrap:anywhere}
+#spage .cmp{width:100%;border-collapse:collapse}
+#spage .cmp td,#spage .cmp th{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+#spage .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;padding:12px 0}
+#spage .gallery figure{position:relative;margin:0;aspect-ratio:1}
+#spage .gallery figure>button{width:100%;height:100%;padding:0;border-radius:12px;overflow:hidden}
+#spage .gallery img{display:block;width:100%;height:100%;object-fit:cover}
+#spage .gallery input{position:absolute;top:8px;left:8px;width:18px;height:18px;accent-color:#0b6e6e;cursor:pointer}
+#spage .gallery figure:has(input:checked)>button{outline:3px solid #0b6e6e}
