@@ -1,9 +1,14 @@
 """Studio Blender: siapkan kode, jalankan lewat MCP setelah diizinkan, lalu ambil screenshot."""
 from __future__ import annotations
 
+import asyncio
 import base64
+import os
 import re
 import secrets
+import shutil
+import socket
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -133,17 +138,61 @@ def house_code(request: str) -> tuple[str, str] | None:
     return code, ", ".join(TYPES[k][0].replace("_", " ") for k in picked)
 
 
+def blender_exe() -> str:
+    found = os.environ.get("ONOAI_BLENDER") or shutil.which("blender")
+    if found:
+        return found
+    base = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Blender Foundation"
+    # versi terbaru dulu: "Blender 5.10" harus di atas "Blender 5.9"
+    exes = sorted(base.glob("*/blender.exe"), key=lambda p: [int(n) for n in re.findall(r"\d+", p.parent.name)])
+    return str(exes[-1]) if exes else ""
+
+
+def port_open(port: int = 9876) -> bool:
+    try:
+        with socket.create_connection(("localhost", port), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
+def blender_running() -> bool:
+    if os.name != "nt":
+        return False
+    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq blender.exe", "/NH"], capture_output=True,
+                         text=True, errors="ignore", creationflags=0x08000000).stdout
+    return "blender.exe" in out.lower()
+
+
 class Studio:
     def __init__(self) -> None:
         self.jobs: dict[str, str] = {}  # hanya kode yang disiapkan server yang bisa dijalankan
 
-    async def connected(self, engine_getter: Any) -> bool:
+    async def problem(self, engine_getter: Any) -> str:
+        """Kosong bila tersambung, selain itu alasan gagalnya."""
         try:
             engine = await engine_getter()
             reply = await engine.mcp.call("execute_blender_code", {"code": "result = {'ok': True}"})
-            return reply.get("status") != "error"
-        except Exception:
-            return False
+            if reply.get("status") == "error":
+                return str(reply.get("message") or reply)[:300]
+            return ""
+        except Exception as exc:
+            return f"{type(exc).__name__}: {exc}"[:300]
+
+    async def open_blender(self, engine_getter: Any) -> dict[str, Any]:
+        """Buka Blender bila belum berjalan, lalu tunggu server MCP (autostart add-on)."""
+        if not port_open() and not blender_running():
+            exe = blender_exe()
+            if not exe:
+                return {"connected": False, "problem": "blender.exe tidak ditemukan. Isi variabel ONOAI_BLENDER."}
+            subprocess.Popen([exe])
+        problem = ""
+        for _ in range(15):
+            problem = await self.problem(engine_getter)
+            if not problem:
+                break
+            await asyncio.sleep(2)
+        return {"connected": not problem, "problem": problem}
 
     async def prepare(self, request: str, model: Any, engine_getter: Any) -> dict[str, Any]:
         template = house_code(request)
@@ -160,8 +209,9 @@ class Studio:
         code = HELPERS + body + FINISH
         job = secrets.token_hex(8)
         self.jobs[job] = code
+        problem = await self.problem(engine_getter)
         return {"job": job, "title": title, "code": code, "template": bool(template),
-                "connected": await self.connected(engine_getter)}
+                "connected": not problem, "problem": problem}
 
     async def run(self, job: str, engine_getter: Any) -> dict[str, Any]:
         code = self.jobs.get(job)

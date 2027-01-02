@@ -17,6 +17,19 @@
   }
  }
  const call=async(action,value)=>{const r=await api().studio_run(action,value);if(!r.ok)throw new Error(r.error);return r};
+ const offline=(title,why)=>`Skrip **${title}** sudah siap, tetapi Blender belum tersambung.\n\nSebab: \`${(why||'tidak diketahui').replace(/`/g,"'")}\`\n\n${HOW}`;
+
+ function open(m){
+  work(m,'Membuka Blender…',async alive=>{
+   note(m,'plugin','Membuka Blender dan menunggu MCP');render();
+   const r=await call('open','');
+   if(!alive())return;
+   m.studio.stage=r.connected?'ask':'offline';
+   note(m,r.connected?'check':'close',r.connected?'Blender tersambung (MCP)':'Blender belum tersambung',r.problem);
+   m.text=r.connected?`Skrip **${m.studio.title}** siap ditulis ke Blender.`:offline(m.studio.title,r.problem);
+   if(r.connected&&await api().studio_allowed())setTimeout(()=>execute(m),0);
+  });
+ }
 
  function execute(m){
   work(m,'Menulis langsung di Blender…',async alive=>{
@@ -38,8 +51,8 @@
    Object.assign(m.studio,{job:r.job,title:r.title,code:r.code,stage:r.connected?'ask':'offline'});
    note(m,'edit',r.template?'Memakai rancangan teruji':'Menulis kode',r.title);
    note(m,r.connected?'plugin':'close',r.connected?'Blender tersambung (MCP)':'Blender belum tersambung');
-   m.text=r.connected?`Skrip **${r.title}** siap. Izinkan saya menulisnya ke Blender?`:`Skrip **${r.title}** sudah siap, tetapi Blender belum tersambung.\n\n${HOW}`;
-   if(r.connected&&await api().studio_allowed())setTimeout(()=>execute(m),0);
+   m.text=r.connected?`Skrip **${r.title}** siap. Izinkan saya menulisnya ke Blender?`:offline(r.title,r.problem);
+   if(await api().studio_allowed())setTimeout(()=>r.connected?execute(m):open(m),0);
   });
  }
 
@@ -50,7 +63,7 @@
   const code=s.code?`<details data-k="${i}-code"><summary>Kode Python (${s.code.split('\n').length} baris)</summary><pre>${esc(s.code)}</pre></details>`:'';
   let row='';
   if(s.stage==='ask')row='<b>OnoAI ingin menjalankan Python di Blender</b><div class="bs-row">'+btn('no',i,'Tolak')+btn('always',i,'Selalu izinkan')+btn('once',i,'Izinkan sekali','primary')+'</div>';
-  else if(s.stage==='offline')row='<div class="bs-row">'+btn('save',i,'Unduh .py')+btn('retry',i,'Coba sambungkan','primary')+'</div>';
+  else if(s.stage==='offline')row='<div class="bs-row">'+btn('save',i,'Unduh .py')+btn('retry',i,'Coba sambungkan')+btn('auto',i,'Selalu izinkan (buka Blender)','primary')+'</div>';
   else if(s.stage==='done')row='<div class="bs-row">'+btn('save',i,'Unduh .py')+btn('ask',i,'Selalu tanya lagi')+'</div>';
   else if(!s.stage||s.stage==='denied')row='<div class="bs-row">'+btn('retry',i,'Coba lagi')+'</div>';
   const shot=s.image?`<img src="${esc(s.image)}" alt="Screenshot Blender">`:'';
@@ -65,6 +78,7 @@
   const act=b.dataset.bs;
   if(act==='once')execute(m);
   else if(act==='always'){await api().studio_allow(true);execute(m)}
+  else if(act==='auto'){await api().studio_allow(true);open(m)}
   else if(act==='ask'){await api().studio_allow(false);b.textContent='Akan ditanya lagi'}
   else if(act==='no'){s.stage='denied';m.text='Ditolak. Tidak ada yang diubah di Blender.';save();render()}
   else if(act==='retry'){m.trace=[];prepare(m)}
