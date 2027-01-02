@@ -38,7 +38,7 @@
 
  PAGES.language={render(b){
   b.innerHTML='<h3>Language</h3>'+row('Bahasa aplikasi','<select id="lang"><option value="id">Bahasa Indonesia</option><option value="en">English</option></select>')
-   +'<p class="muted">Pilihan disimpan. Terjemahan tampilan belum dibuat.</p>';
+   +'<p class="muted">Hanya untuk tampilan. OnoAI tetap menjawab dalam bahasa yang Anda pakai di chat.</p>';
   el('lang').value=S.language||'id';bind('lang','language');
  }};
 

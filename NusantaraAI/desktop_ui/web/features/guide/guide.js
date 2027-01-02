@@ -1,6 +1,6 @@
 // "Lanjut yang mana?" di akhir jawaban terakhir ditampilkan sebagai tombol yang bisa diklik.
 const guideUI=(()=>{
- const NEXT=/(?:^|\n)[ \t]*(?:#{1,4}[ \t]*|\*\*)?Lanjut(?:kan)? yang mana\??(?:\*\*)?:?[ \t]*\n+((?:[ \t]*(?:[-*•]|\d+[.)])[ \t]+[^\n]+\n?){1,4})\s*$/i;
+ const NEXT=/(?:^|\n)[ \t]*(?:#{1,4}[ \t]*|\*\*)?(?:Lanjut(?:kan)? yang mana|What(?:'s)? next)\??(?:\*\*)?:?[ \t]*\n+((?:[ \t]*(?:[-*•]|\d+[.)])[ \t]+[^\n]+\n?){1,4})\s*$/i;
  function split(text){
   const found=String(text||'').match(NEXT);
   if(!found)return {text,options:[]};

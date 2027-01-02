@@ -10,6 +10,6 @@ PAGES.notifications={render(b){b.innerHTML='<h3>Notifications</h3>'+row('Bunyi s
 PAGES.privacy={render(b){
  b.innerHTML='<h3>Privacy</h3>'+row('Simpan riwayat chat',sw('history',S.history))+row('Ingat percakapan lain',sw('memory',S.memory))+row('Pencarian web (hanya teks pertanyaan yang dikirim)',sw('web',S.web))+row('Hapus semua riwayat','<button id="wipe">Hapus</button>');
  bind('history','history');bind('memory','memory');bind('web','web');
- el('wipe').onclick=e=>{if(e.target.textContent==='Hapus')return e.target.textContent='Klik lagi';if(busy)stop();api().clear_history();chats=[];open_(null);e.target.textContent='Terhapus'}}};
+ el('wipe').onclick=e=>{if(!e.target.dataset.armed){e.target.dataset.armed=1;return e.target.textContent='Klik lagi'}if(busy)stop();api().clear_history();chats=[];open_(null);e.target.textContent='Terhapus'}}};
 PAGES.wellbeing={render(b){b.innerHTML='<h3>Wellbeing</h3>'+row('Pengingat istirahat (menit, 0 = mati)',`<input type="number" id="brk" min="0" value="${+S.break_minutes}">`);bind('brk','break_minutes')}};
 PAGES.code={render(b){b.innerHTML='<h3>Code</h3>'+row('Bungkus baris kode panjang',sw('wrap',S.wrap));bind('wrap','wrap')}};

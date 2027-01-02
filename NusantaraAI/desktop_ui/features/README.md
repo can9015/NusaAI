@@ -33,5 +33,6 @@ Berkas tampilan harus berada di bawah `web/` karena jendela hanya memuat berkas 
 - `plugins`: halaman Settings > Plugins (kartu, izin, akun, daftar repo).
 - `audit`: plugin GitHub/folder PC, izin, laporan, dan perbaikan. Skill ada di `agent/nusantara_ai/skills/audit` (hanya baca).
 - `search` (tampilan saja): dialog Search dengan tab All, Progress, Artifacts, Sessions, Code, Project, Scheduled.
+- `i18n`: bahasa tampilan Indonesia/English; teks baru ditambahkan di `dict.js`.
 - `guide`: kerapian jawaban dan tombol "Lanjut yang mana?".
 - `models`: pemilih model di bawah kotak chat.
