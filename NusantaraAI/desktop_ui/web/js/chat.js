@@ -7,8 +7,8 @@ const math=t=>t.split(/(`[^`]*`)/).map((x,i)=>i%2&&!/^`\$[^`]*\$`$/.test(x)?x:x.
  .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g,'($1)/($2)').replace(/\\sqrt\{([^{}]*)\}/g,'√($1)').replace(/\\pi/g,'π').replace(/\\times/g,'×').replace(/\\cdot/g,'·').replace(/\\approx/g,'≈').replace(/\\leq?(?![a-z])/g,'≤').replace(/\\geq?(?![a-z])/g,'≥')
  .replace(/\^\{?([23])\}?/g,(m,n)=>n==='2'?'²':'³').replace(/\\text\{([^{}]*)\}/g,'$1'))).join('');
 function md(t){
- return t.split(/^```/m).map((p,i)=>{
-  if(i%2)return `<button onclick="copy(this.nextElementSibling.innerText)">Copy</button><pre><code>${hl(p.replace(/^.*\n/,''))}</code></pre>`;
+ return t.split(/^[ \t]*```/m).map((p,i)=>{
+  if(i%2){const n=p.indexOf('\n');return codeUI.html(n<0?'':p.slice(0,n),n<0?p:p.slice(n+1))}
   return math(p).split(/\n{2,}/).map(b=>{
    let h=esc(b).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g,'<a href="$2" target="_blank">$1</a>');
    const m=h.match(/^(#{1,4}) (.*)$/s); if(m)return `<h${m[1].length+1}>${m[2]}</h${m[1].length+1}>`;
