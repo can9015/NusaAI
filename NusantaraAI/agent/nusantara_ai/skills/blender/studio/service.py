@@ -11,7 +11,7 @@ from .coder import generate
 from .connection import launcher
 from .connection.addon import direct
 from .house.catalog import house_code, is_house
-from .library import environment, materials, primitives
+from .library import environment, materials, primitives, textures
 from .scene import finish, inspect, screenshot
 
 HEADER = primitives.CODE + materials.CODE
@@ -70,6 +70,12 @@ class Studio:
     async def prepare(self, request: str, model: Any, engine_getter: Any) -> dict[str, Any]:
         problem = await self.problem(engine_getter)
         extra = environment.plan(request)
+        if textures.wants(request):
+            photo = textures.code(await textures.fetch(request))
+            if environment.wants_house(request):  # bangun dulu, tekstur terakhir
+                extra = ((extra or ("", ""))[0] + photo, "tekstur Poly Haven")
+            else:
+                extra = (photo, "tekstur Poly Haven")
         template = is_house(request) and (not extra or environment.wants_house(request))
         if extra and not template:
             body, title = extra

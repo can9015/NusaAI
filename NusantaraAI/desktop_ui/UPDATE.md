@@ -1,8 +1,7 @@
-# Animasi, hapus, dan isi desa
+# Tekstur foto
 
-Model di Blender sekarang bisa digerakkan, dihapus per jenis, dan dilengkapi.
+Model di Blender bisa diberi tekstur foto kayu, ijuk, batu, rumput, tanah, dan aspal.
 
-- Animasikan orang, hewan, kendaraan, dan pohon
-- Kamera keliling
-- Hapus pohon, motor, atau semua model OnoAI
-- Sapi, kambing, sumur, pagar, dan lampu jalan
+- Ketik: pasang tekstur
+- Tersimpan di F:\\Downloads\\OnoAI\\tekstur dan ikut di dalam file .blend
+- Sumber tekstur: Poly Haven (polyhaven.com), lisensi CC0
