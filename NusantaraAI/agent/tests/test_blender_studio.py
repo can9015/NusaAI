@@ -3,6 +3,8 @@ import asyncio
 import pytest
 
 from nusantara_ai.skills.blender import studio
+from nusantara_ai.skills.blender.studio.connection.addon import Addon
+from nusantara_ai.skills.blender.studio.house.catalog import house_code, is_house
 
 
 class Engine:
@@ -24,7 +26,8 @@ def test_prepare_writes_nothing_and_run_is_single_use():
     async def flow():
         box = studio.Studio()
         job = await box.prepare("buat rumah panggung pesagi di blender", None, get)
-        assert job["connected"] and job["template"] and len(engine.codes) == 1
+        assert job["connected"] and job["template"]
+        assert not any("collections.new" in c for c in engine.codes)  # prepare belum menulis apa pun
         assert (await box.run(job["job"], get))["objects"] == 3
         with pytest.raises(ValueError):
             await box.run(job["job"], get)
@@ -37,7 +40,13 @@ def test_problem_reports_the_reason():
         raise ConnectionError("server mati")
 
     assert "server mati" in asyncio.run(studio.Studio().problem(broken))
-    assert "Lamban_Balak" in studio.HELPERS + studio.house_code("3 model rumah panggung")[0]
+    assert "Lamban_Balak" in house_code("3 model rumah panggung")[0]
+
+
+def test_follow_up_gets_a_new_design():
+    history = "ya buat lagi dengan desain yang berbeda\nbuat rumah panggung di blender"
+    assert is_house(history) and not is_house("buat kursi di blender\nbuat rumah panggung")
+    assert house_code(history, 0)[1] != house_code(history, 1)[1]
 
 
 def test_addon_speaks_null_terminated_json():
@@ -51,6 +60,6 @@ def test_addon_speaks_null_terminated_json():
         server = await asyncio.start_server(serve, "localhost", 0)
         async with server:
             port = server.sockets[0].getsockname()[1]
-            return await studio.Addon(port).call("execute_blender_code", {"code": "result = {}"})
+            return await Addon(port).call("execute_blender_code", {"code": "result = {}"})
 
     assert asyncio.run(flow())["result"]["objek"] == 7

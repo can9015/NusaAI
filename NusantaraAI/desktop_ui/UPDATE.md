@@ -1,9 +1,8 @@
 # Studio Blender
 
-Minta model 3D lewat chat biasa, lalu OnoAI menulisnya di Blender setelah Anda izinkan.
+Minta model 3D lewat chat biasa, lalu OnoAI membuatnya di Blender.
 
-- Tolak, Izinkan sekali, atau Selalu izinkan
-- Screenshot Blender tampil di chat
-- Selalu izinkan: Blender dibuka otomatis bila belum berjalan
-- Menyambung langsung ke add-on Blender, tanpa Memory Brain
-- File skrip tampil sebagai kartu dengan tombol unduh
+- "Buat lagi" membuat desain berbeda di sebelahnya
+- Gambar hasil dirender setelah model jadi
+- Selalu izinkan tidak bertanya lagi
+- Tekstur semi realistis
