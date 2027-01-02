@@ -1,6 +1,4 @@
-# Pencarian ke seluruh web
+# Pertanyaan lanjutan tidak lagi melenceng
 
-- Mencari di seluruh web, tidak hanya Wikipedia
-- Membaca isi halaman teratas agar jawaban lebih relevan
-- Pertanyaan lanjutan mengikuti konteks sebelumnya
-- Sumber tampil dengan ikon situsnya
+- Pertanyaan pendek mengikuti topik chat yang sedang berjalan
+- Jawaban lebih ringkas dan tidak mengarang tautan atau fitur
