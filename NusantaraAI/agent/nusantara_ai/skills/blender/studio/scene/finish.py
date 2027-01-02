@@ -12,7 +12,7 @@ def titik(daftar):
     return [o.matrix_world @ Vector(c) for o in daftar if o.type == "MESH" for c in o.bound_box]
 baru = list(_col.objects)
 lama = titik(o for o in sc.objects if o not in baru and o.visible_get())
-if lama and titik(baru):
+if GESER and lama and titik(baru):
     geser = max(p.x for p in lama) + 4 - min(p.x for p in titik(baru))
     for o in baru:
         if o.parent not in baru:
@@ -38,7 +38,8 @@ if semua:
 for win in bpy.context.window_manager.windows:
     for area in win.screen.areas:
         if area.type == "VIEW_3D":
-            area.spaces.active.shading.type = "MATERIAL"
+            area.spaces.active.shading.type = "SOLID"  # ringan di GPU kecil
+            area.spaces.active.shading.color_type = "MATERIAL"
             area.spaces.active.region_3d.view_perspective = "CAMERA"
             area.tag_redraw()
 if not _col.objects:
@@ -54,7 +55,7 @@ CLEANUP = '''except Exception:
 '''
 
 
-def wrap(header: str, body: str) -> str:
+def wrap(header: str, body: str, shift: bool = True) -> str:
     # kode model berjalan di dalam fungsi, sehingga variabelnya tidak menimpa fungsi bantu
     inside = "def _buat():\n" + indent(body.strip("\n") + "\npass", "    ") + "\n_buat()\n"
-    return header + "try:\n" + indent(inside + PLACE, "    ") + CLEANUP
+    return header + "try:\n" + indent(f"GESER = {shift}\n" + inside + PLACE, "    ") + CLEANUP
