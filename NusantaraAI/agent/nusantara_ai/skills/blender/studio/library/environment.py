@@ -3,9 +3,12 @@ from __future__ import annotations
 
 import re
 
+from . import actions
+
 # kata: (kunci, jumlah bawaan)
 ITEMS = {"rumput": ("rumput", 500), "bunga": ("bunga", 60), "kelapa": ("kelapa", 4), "pisang": ("pisang", 4),
-         "pohon": ("pohon", 5), "ayam": ("ayam", 4), "orang|karakter|warga": ("orang", 2), "motor": ("motor", 1),
+         "pohon": ("pohon", 5), "ayam": ("ayam", 4), "sapi": ("sapi", 2), "kambing": ("kambing", 3), "sumur": ("sumur", 1),
+         "pagar": ("pagar", 12), "tiang lampu|lampu jalan": ("tiang", 3), "orang|karakter|warga": ("orang", 2), "motor": ("motor", 1),
          "mobil": ("mobil", 1), "gerobak|grobak|pedati": ("gerobak", 1), "meja": ("meja", 1), "kursi": ("kursi", 2),
          "tanah": ("tanah", 1), "aspal|aspan|jalan raya": ("aspal", 1), "jalan tanah|jalan berlubang|jalan desa": ("jalan", 1),
          "sungai": ("sungai", 1), "genangan|bercak air": ("genangan", 8)}
@@ -14,8 +17,11 @@ EDIT = re.compile(r"\b(ubah|ganti|edit|pindah\w*|geser|putar|perbesar|perkecil|w
 
 
 def plan(request: str) -> tuple[str, str] | None:
+    action = actions.plan(request)
+    if action:
+        return action
     now = re.sub(r"\bpohon (?=kelapa|pisang)", "", request.lower().split("\n")[0])
-    light = next((v for k, v in LIGHTS.items() if re.search(rf"\b({k})\b", now)), "")
+    light = next((v for k, v in LIGHTS.items() if re.search(rf"\b({k})\b", re.sub(r"tiang lampu|lampu jalan", "", now))), "")
     items = []
     if not EDIT.search(now):
         rest = now
@@ -77,6 +83,13 @@ BENDA = {
                      ("c", (0.27, 0, 0.44), (0.06, 0.06, 0.08), KUNING, (0, math.pi/2, 0)),
                      ("b", (0.18, 0, 0.53), (0.08, 0.03, 0.07), MERAH), ("s", (0, 0.05, 0.09), (0.02, 0.02, 0.18), KUNING),
                      ("s", (0, -0.05, 0.09), (0.02, 0.02, 0.18), KUNING)],
+    "sapi": lambda: ternak(1.0, COKLAT),
+    "kambing": lambda: ternak(0.6, PUTIH),
+    "sumur": lambda: [("s", (0, 0, 0.4), (1.3, 1.3, 0.8), BATU), ("s", (0, 0, 0.81), (1.0, 1.0, 0.02), AIR)]
+                     + [("k", (x, 0, 1.4), (0.1, 0.1, 1.3), BATANG) for x in (-0.6, 0.6)] + [("c", (0, 0, 2.25), (1.8, 1.8, 0.5), MERAH)],
+    "pagar": lambda: [("k", (x, 0, 0.45), (0.08, 0.08, 0.9), BATANG) for x in (-0.75, -0.25, 0.25, 0.75)]
+                     + [("k", (0, 0, z), (2, 0.05, 0.08), BATANG) for z in (0.35, 0.7)],
+    "tiang": lambda: [("s", (0, 0, 1.8), (0.12, 0.12, 3.6), HITAM), ("b", (0, 0, 3.7), (0.35, 0.35, 0.3), KUNING)],
     "orang": lambda: [("s", (0, y, 0.42), (0.17, 0.17, 0.84), HITAM) for y in (-0.11, 0.11)]
                      + [("c", (0, 0, 1.15), (0.5, 0.4, 0.66), MERAH), ("b", (0, 0, 1.64), (0.28, 0.28, 0.3), BATANG)]
                      + [("s", (0, y, 1.14), (0.1, 0.1, 0.62), MERAH) for y in (-0.28, 0.28)],
@@ -93,6 +106,12 @@ BENDA = {
     "kursi": lambda: [("k", (0, 0, 0.45), (0.45, 0.45, 0.06), BATANG), ("k", (-0.2, 0, 0.75), (0.05, 0.45, 0.55), BATANG)]
                      + [("k", (x, y, 0.22), (0.05, 0.05, 0.44), BATANG) for x in (-0.19, 0.19) for y in (-0.19, 0.19)],
 }
+def ternak(k, m):
+    bagian = [("b", (0, 0, 0.95), (1.7, 0.75, 0.8), m), ("b", (0.95, 0, 1.25), (0.5, 0.4, 0.42), m),
+              ("s", (-0.86, 0, 0.9), (0.06, 0.06, 0.7), HITAM)]
+    bagian += [("s", (x, y, 0.35), (0.17, 0.17, 0.7), m) for x in (-0.55, 0.55) for y in (-0.22, 0.22)]
+    bagian += [("c", (0.95, y, 1.52), (0.09, 0.09, 0.22), HITAM) for y in (-0.14, 0.14)]
+    return [(b, tuple(v * k for v in p), tuple(v * k for v in u), w) for b, p, u, w in bagian]
 def rakit(nama):
     me = bpy.data.meshes.get("ONO_asset_" + nama)
     if me:
@@ -118,6 +137,7 @@ def rakit(nama):
         me.materials.append(m)
     return me
 from mathutils import Euler
+BATU, AIR = warna("batu", (0.22, 0.21, 0.19)), warna("air", (0.03, 0.12, 0.18), 0.05)
 bpy.context.view_layer.update()
 def batas():
     p = [o.matrix_world @ Vector(c) for o in bpy.context.scene.objects
@@ -165,7 +185,11 @@ def tambah(nama, n):
                 x, y = random.uniform(x0-7, x1+7), random.uniform(y0-(3 if jauh > 1 else 5), y1+6)
                 if not (x0-jauh < x < x1+jauh and y0-jauh < y < y1+jauh):
                     break
-            if nama in ("motor", "mobil", "gerobak", "orang", "meja", "kursi", "ayam"):
+            if nama == "pagar":  # satu deret rapi di depan
+                x, y = x0 - 2 + i * 2, y0 - 2
+            elif nama == "tiang":
+                x, y = x0 + i * max((x1 - x0) / max(n - 1, 1), 4), y0 - 3.8
+            elif nama in ("motor", "mobil", "gerobak", "orang", "meja", "kursi", "ayam"):
                 if nama == "ayam":
                     x, y = random.uniform(x0, x1), y0 - random.uniform(1.5, 3)
                 else:  # berjajar, tidak menumpuk walau ditambah berkali-kali
@@ -174,7 +198,7 @@ def tambah(nama, n):
             o = taruh(nama, data, (x, y, 0))
             if nama in ("motor", "mobil", "gerobak", "orang", "meja", "kursi"):
                 o["ono_jejer"] = True
-            if nama in ("rumput", "bunga", "kelapa", "pisang", "pohon", "ayam"):
+            if nama in ("rumput", "bunga", "kelapa", "pisang", "pohon", "ayam", "kambing", "sapi"):
                 k = random.uniform(0.8, 1.2)
                 o.scale, o.rotation_euler.z = (k, k, k), random.uniform(0, math.tau)
 def cahaya(waktu):
