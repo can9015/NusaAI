@@ -10,7 +10,7 @@ terms:['Ketentuan Layanan',[
  ['Perubahan dan hukum','Perubahan ketentuan diberitahukan di aplikasi. Hukum yang berlaku: Republik Indonesia.']]],
 privacy:['Kebijakan Privasi',[
  ['Data di komputer Anda','Riwayat chat dan pengaturan disimpan di %APPDATA%\\NusantaraAI. Catatan percakapan backend disimpan di folder agent\\runtime.'],
- ['Data yang keluar','Bila pencarian web aktif, teks pertanyaan dapat dikirim ke Wikipedia, Stack Overflow, atau SearXNG yang Anda atur. Input suara dapat diproses oleh layanan pengenalan suara milik sistem atau browser.'],
+ ['Data yang keluar','Bila pencarian web aktif, teks pertanyaan dapat dikirim ke mesin pencari web, Wikipedia, Stack Overflow, atau SearXNG yang Anda atur. Halaman hasil teratas dan ikon situsnya dimuat dari situs tersebut. Input suara dapat diproses oleh layanan pengenalan suara milik sistem atau browser.'],
  ['Akun','Login Google belum tersedia. Saat tersedia, kebijakan ini diperbarui untuk menjelaskan data akun yang diambil dan tujuannya.'],
  ['Kendali Anda','Ingatan percakapan, riwayat, dan pencarian web dapat dimatikan di Settings > Privacy.'],
  ['Hak Anda','Anda dapat meminta akses, perbaikan, atau penghapusan data pribadi, termasuk hak menurut UU Pelindungan Data Pribadi (UU 27/2022).'],
