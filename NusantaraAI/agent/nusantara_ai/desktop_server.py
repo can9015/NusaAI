@@ -17,7 +17,7 @@ from . import websearch
 from .config import Settings
 from .core.agent import UniversalAgentCore
 from .core.context import extra_context
-from .recall import recall
+from .recall import follow_up, recall
 from .skills import file as file_skill
 from .skills import remove_bg
 
@@ -115,7 +115,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         require_token(authorization)
         with contextlib.suppress(Exception):
             await agent.connect()
-        remembered, titles = recall(request.message, request.memory)
+        # pertanyaan lanjutan mengikuti chat ini; ingatan chat lain bisa membelokkan topik
+        topic = follow_up(request.message, request.history)
+        remembered, titles = ("", []) if topic else recall(request.message, request.memory)
+        if topic:
+            remembered = ("Pesan terakhir adalah pertanyaan lanjutan. Jawab tetap dalam topik pertanyaan "
+                          f"sebelumnya: {topic}")
         context = "\n\n".join(filter(None, (remembered, websearch.as_context(request.sources))))
         token_ = extra_context.set(context)
         try:

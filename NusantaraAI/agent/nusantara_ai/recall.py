@@ -25,6 +25,19 @@ def _line(message: dict) -> str:
     return f"{who}: {' '.join(str(message.get('content', '')).split())[:300]}"
 
 
+_REFER = re.compile(r"\b(dia|itu|ini|tersebut|mereka)\b|\w{3,}nya\b")
+
+
+def follow_up(message: str, history: list[dict] | None) -> str:
+    """Pertanyaan sebelumnya bila pesan pendek ini melanjutkannya; selain itu string kosong."""
+    text = message.casefold()
+    if len(text.split()) > 7 or not _REFER.search(text) or _PAST.search(text):
+        return ""
+    previous = [str(h.get("content", "")) for h in history or [] if h.get("role") == "user"]
+    previous = [p for p in previous if p and not p.startswith("Instruksi tetap")]
+    return " ".join(previous[-1].split())[:300] if previous else ""
+
+
 def recall(query: str, chats: list[dict]) -> tuple[str, list[str]]:
     """(konteks, judul chat yang dipakai). Kosong bila tidak ada yang relevan."""
     chats = [c for c in chats if isinstance(c, dict) and c.get("messages")]
