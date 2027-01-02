@@ -3,6 +3,7 @@ import base64
 import re
 
 import bridge
+from features.audit import AuditApi
 from features.files import FilesApi
 from features.memory import build_archive
 from features.prefs import PrefsApi
@@ -23,7 +24,7 @@ def needs_blender(payload):
                 and re.search(r"\b(mcp|live|scene|cube|object|objek|collection|mesh)\b", text))
 
 
-class Api(UpdateApi, FilesApi, RemoveBgApi, PrefsApi, chat_api.Api):
+class Api(UpdateApi, FilesApi, RemoveBgApi, AuditApi, PrefsApi, chat_api.Api):
     def __init__(self, server):
         super().__init__()
         self._server = server

@@ -1,0 +1,11 @@
+.au{margin:10px 0;border:1px solid #e5e5e5;border-radius:14px;padding:12px 14px;white-space:normal}
+.au p{margin:6px 0}
+.au-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.au-row>span:first-child{flex:1;min-width:140px;overflow-wrap:anywhere}
+.au button{border:1px solid #ddd;border-radius:999px;padding:5px 14px;background:transparent}
+.au button.primary{background:#0b6e6e;border-color:#0b6e6e;color:#fff}
+.au button:disabled{opacity:.5}
+.au select{max-width:100%}
+.au-files{max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:4px;border-top:1px solid #e5e5e5;border-bottom:1px solid #e5e5e5;padding:8px 0;font-size:14px;overflow-wrap:anywhere}
+.au-path{overflow-wrap:anywhere}
+body.dark .au,body.dark .au-files,body.dark .au button{border-color:#444}
